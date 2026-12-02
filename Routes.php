@@ -164,7 +164,7 @@ App::route('GET', '/devis/{numero}', function ($numero) {
         ErrorCode(404, "Devis '$numero' introuvable");
     }
     $res = bienChamps($devis, ['numero', 'date_devis', 'date_validite', 'code_client',
-        'statut', 'mode_paiement', 'total_ht', 'montant_tva', 'total_ttc']);
+        'statut', 'mode_paiement', 'objet', 'total_ht', 'montant_tva', 'total_ttc']);
 
     $res['lignes'] = [];
     $l = new LigneDevis();
@@ -198,6 +198,7 @@ App::route('POST', '/devis', function () {
     $codeClient = $data['code_client'] ?? '';
     $lignes     = $data['lignes'] ?? [];
     $mode       = $data['mode_paiement'] ?? 'TOTALITE';
+    $objet      = mb_substr((string) ($data['objet'] ?? ''), 0, 150);
 
     if (!codeValide($codeClient)) {
         ErrorCode(400, 'code_client obligatoire (lettres, chiffres, - et _, 20 caractères au plus)');
