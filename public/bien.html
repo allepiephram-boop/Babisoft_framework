@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>– Devis et factures</title>
+<style>
+:root {
+  --marine: #2a2e50; --bleu: #52aef7; --jaune: #e5c400; --fond: #f3f6fb;
+  --gris: #5f6473; --bord: #dfe4ee; --ok: #1f8a4c; --alerte: #d9534f; --orange: #d98200;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: var(--fond); color: var(--marine); }
+a { color: #1d7fd1; }
+.top { background: var(--marine); color: #fff; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 10px 20px; border-bottom: 4px solid var(--bleu); }
+.brand { font-weight: 700; font-size: 22px; letter-spacing: .5px; }
+.brand b { color: var(--jaune); }
+.brand small { display: block; font-size: 11px; font-weight: 400; color: #aab3d6; letter-spacing: 0; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; }
+nav a { color: #cfd6ee; text-decoration: none; padding: 7px 13px; border-radius: 6px; }
+nav a:hover { background: rgba(255,255,255,.1); }
+nav a.actif { background: var(--bleu); color: #fff; }
+main { max-width: 1060px; margin: 20px auto; padding: 0 16px 40px; }
+h1 { font-size: 22px; margin: 0 0 14px; }
+h2 { font-size: 16px; margin: 0 0 10px; color: var(--marine); }
+.entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.entete h1 { margin: 0; }
+.card { background: #fff; border: 1px solid var(--bord); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat { background: #fff; border: 1px solid var(--bord); border-left: 5px solid var(--bleu); border-radius: 10px; padding: 14px 16px; }
+.stat.jaune { border-left-color: var(--jaune); } .stat.rouge { border-left-color: var(--alerte); } .stat.vert { border-left-color: var(--ok); }
+.stat .val { font-size: 24px; font-weight: 700; }
+.stat .lib { color: var(--gris); font-size: 13px; }
+.tablewrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { background: var(--marine); color: #fff; text-align: left; font-size: 13px; padding: 8px 10px; white-space: nowrap; }
+td { padding: 8px 10px; border-bottom: 1px solid var(--bord); vertical-align: middle; }
+tbody tr:nth-child(even) td { background: #f8fafd; }
+th.r, td.r { text-align: right; } th.c, td.c { text-align: center; }
+.vide { color: var(--gris); padding: 14px 4px; }
+.btn { display: inline-block; border: 0; border-radius: 7px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; background: var(--bleu); color: #fff; text-decoration: none; }
+.btn:hover { filter: brightness(.95); }
+.btn.sec { background: #e8edf7; color: var(--marine); }
+.btn.ok { background: var(--ok); } .btn.danger { background: var(--alerte); }
+.btn.petit { padding: 4px 10px; font-size: 13px; }
+.btn[disabled] { opacity: .5; cursor: not-allowed; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+label { display: block; font-size: 13px; color: var(--gris); margin-bottom: 4px; }
+input, select { width: 100%; padding: 8px 10px; border: 1px solid #c9d1e3; border-radius: 7px; font: inherit; background: #fff; color: var(--marine); }
+input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--bleu); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.ligne { display: grid; grid-template-columns: minmax(0, 3fr) 90px 120px 120px 40px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.ligne > * { min-width: 0; }
+.groupe-devis { border: 1px solid var(--bord); border-radius: 8px; padding: 12px; margin: 12px 0; }
+.entete-categorie { display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 8px; align-items: center; margin-bottom: 10px; }
+.entete-categorie input { font-weight: 700; }
+.ligne-prestation { padding-left: 12px; }
+.ligne-categorie td { background: #e8edf7 !important; font-weight: 700; }
+.recherche { margin-bottom: 12px; }
+.case-option { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--marine); }
+.case-option input { width: auto; }
+.ligne.etape { grid-template-columns: minmax(0, 3fr) 90px 150px 40px; }
+.ligne .montant { text-align: right; font-variant-numeric: tabular-nums; }
+.badge { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 12px; font-weight: 700; background: #e8edf7; color: var(--marine); }
+.badge.ouvert { background: #e8edf7; } .badge.valide { background: #dcecff; color: #1558a6; }
+.badge.accepte, .badge.payee { background: #d9f2e3; color: var(--ok); }
+.badge.refuse, .badge.retard { background: #fadcdb; color: #a82a26; }
+.badge.impayee, .badge.apayer { background: #fdebcc; color: #8a5300; }
+.totaux { margin-left: auto; width: 100%; max-width: 330px; }
+.totaux div { display: flex; justify-content: space-between; padding: 5px 0; }
+.totaux .ttc { background: var(--marine); color: #fff; padding: 8px 10px; border-radius: 7px; font-weight: 700; font-size: 17px; margin-top: 4px; }
+.info { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px 20px; }
+.info span { color: var(--gris); font-size: 13px; display: block; }
+.note { color: var(--gris); font-size: 13px; }
+.erreur { background: #fadcdb; color: #8a1f1b; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+.somme { font-weight: 700; } .somme.bon { color: var(--ok); } .somme.mauvais { color: var(--alerte); }
+#toast { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 10; }
+#toast div { background: var(--marine); color: #fff; padding: 10px 14px; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.2); max-width: 340px; }
+#toast div.err { background: var(--alerte); }
+@media (max-width: 640px) {
+  .ligne, .ligne.etape { grid-template-columns: 1fr 1fr; }
+  .ligne > :first-child { grid-column: 1 / -1; }
+  th, td { padding: 6px 7px; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><b>DEVIS-FACTURE</b><small>GESTION DES Devis et factures</small></div>
+  <nav id="menu">
+    <a href="#/" data-vue="accueil">Accueil</a>
+     <a href="#/devis" data-vue="devis">Devis</a>
+      <a href="#/factures" data-vue="factures">Factures</a>
+       <a href="#/clients" data-vue="clients">Clients</a>
+  </nav>
+</header>
+<main id="app"><p class="vide">Chargement…</p></main>
+<div id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  // L'API est à la racine du projet
+  var BASE = location.pathname.replace(/\/public\/[^\/]*$/, '').replace(/\/$/, '');
+  var TVA = 18;
+  var S = { clients: [], devis: [], factures: [] };
+  var app = document.getElementById('app');
+
+  // les Outils 
+  function esc(v) {
+    return String(v === null || v === undefined ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function fmt(n) { return (Math.round(Number(n) || 0)).toLocaleString('fr-FR') + ' FCFA'; }
+  function nb(n) { return (Math.round(Number(n) || 0)).toLocaleString('fr-FR'); }
+  function qte(q) { return String(parseFloat(q)).replace('.', ','); }
+  function date(d) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || '');
+    return (m && m[1] !== '0000') ? m[3] + '/' + m[2] + '/' + m[1] : '—';
+  }
+  function aujourdhui(plusJours) {
+    var d = new Date(); d.setDate(d.getDate() + (plusJours || 0));
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function toast(msg, erreur) {
+    var z = document.getElementById('toast'), d = document.createElement('div');
+    d.textContent = msg; if (erreur) d.className = 'err'; z.appendChild(d);
+    setTimeout(function () { d.remove(); }, erreur ? 7000 : 3500);
+  }
+  function api(methode, url, corps, essai) {
+    return fetch(BASE + url, {
+      method: methode,
+      headers: { 'Content-Type': 'application/json' },
+      body: corps ? JSON.stringify(corps) : undefined
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var data = null;
+        try { data = JSON.parse(t); } catch (e) {  }
+        if (!r.ok) {
+          // Une lecture qui  a échoue côté serveur est retentée une seule fois
+          if (methode === 'GET' && r.status >= 500 && !essai) {
+            return new Promise(function (ok) { setTimeout(ok, 400); }).then(function () { return api(methode, url, corps, true); });
+          }
+          var m = data && data.message ? String(data.message).replace(/^message:\s*/, '') : 'réponse vide ou illisible';
+          var err = new Error(m);
+          err.http = r.status; err.url = methode + ' ' + url;
+          throw err;
+        }
+        return data;
+      });
+    });
+  }
+  // Les quatre listes sont chargées l'une après l'autre 
+  function charger() {
+    var listes = [['clients', '/clients'], ['devis', '/devis'], ['factures', '/factures']];
+    return listes.reduce(function (suite, it) {
+      return suite.then(function () {
+        return api('GET', it[1]).then(function (r) { S[it[0]] = Array.isArray(r) ? r : []; });
+      });
+    }, Promise.resolve());
+  }
+  function clientNom(code) {
+    var c = S.clients.find(function (x) { return x.code === code; });
+    return c ? c.Nom : code;
+  }
+  function referencesClient(code) {
+    var refs = [];
+    S.devis.forEach(function (d) { if (d.code_client === code) refs.push(d.numero); });
+    S.factures.forEach(function (f) {
+      if (f.code_client === code) {
+        refs.push(f.numero);
+        if (f.numero_devis) refs.push(f.numero_devis);
+      }
+    });
+    return refs;
+  }
+  function badge(statut) {
+    var cl = { 'Ouvert': 'ouvert', 'Validé': 'valide', 'Accepté': 'accepte', 'Refusé': 'refuse',
+      'Impayée': 'impayee', 'Payée': 'payee', 'En retard': 'retard', 'À payer': 'apayer' }[statut] || 'ouvert';
+    return '<span class="badge ' + cl + '">' + esc(statut) + '</span>';
+  }
+  var MODES = { TOTALITE: 'Paiement total', AVANCE: 'Avance, puis solde', ETAPES: 'Paiement par étapes' };
+
+  //  Navigation 
+  function route() {
+    var parts = location.hash.replace(/^#\/?/, '').split('/');
+    var vue = parts[0] || 'accueil', id = parts[1] ? decodeURIComponent(parts[1]) : '';
+    document.querySelectorAll('#menu a').forEach(function (a) {
+      a.classList.toggle('actif', a.getAttribute('data-vue') === vue);
+    });
+    charger().then(function () {
+      if (vue === 'accueil') return accueil();
+        if (vue === 'clients') return id ? detailClient(id) : clients();
+      if (vue === 'devis') return id === 'nouveau' ? formDevis() : (id ? detailDevis(id) : listeDevis());
+       if (vue === 'factures') return id ? detailFacture(id) : listeFactures();
+      app.innerHTML = '<p class="vide">Page introuvable.</p>';
+    }).catch(function (e) {
+      var detail = e.http
+        ? '<b>Le serveur a répondu par une erreur ' + esc(e.http) + '</b> sur <code>' + esc(e.url) + '</code>.<br>Message : ' + esc(e.message) +
+          '<br><br>Ouvrez cette adresse directement dans le navigateur : <code>' + esc(location.origin + BASE + e.url.replace(/^\S+ /, '')) + '</code> pour voir le détail de l\'erreur.'
+        : '<b>Impossible de joindre l\'API.</b> ' + esc(e.message) +
+          '<br>Vérifiez que XAMPP (Apache et MySQL) est démarré et que cette page est ouverte depuis <code>http://localhost/bien/public/bien.html</code>.';
+      app.innerHTML = '<div class="erreur">' + detail + '</div><div class="actions"><button class="btn" id="reessayer">Réessayer</button></div>';
+      document.getElementById('reessayer').onclick = route;
+    });
+  }
+  window.addEventListener('hashchange', route);
+
+  // Accueil
+  function accueil() {
+    var f = S.factures, d = S.devis;
+    var totalFacture = f.reduce(function (s, x) { return s + Number(x.total_ttc); }, 0);
+    var encaisse = f.filter(function (x) { return x.statut === 'Payée'; }).reduce(function (s, x) { return s + Number(x.total_ttc); }, 0);
+    var impayees = f.filter(function (x) { return x.statut === 'Impayée'; }).length;
+    var retard = f.filter(function (x) { return x.statut === 'En retard'; }).length;
+    var ouverts = d.filter(function (x) { return x.statut === 'Ouvert' || x.statut === 'Validé'; }).length;
+    var lignes = d.slice(-5).reverse().map(function (x) {
+      return '<tr><td><a href="#/devis/' + encodeURIComponent(x.numero) + '">' + esc(x.numero) + '</a></td><td>' + esc(clientNom(x.code_client)) +
+        '</td><td>' + badge(x.statut) + '</td><td class="r">' + fmt(x.total_ttc) + '</td></tr>';
+    }).join('');
+    app.innerHTML =
+      '<div class="entete"><h1>Accueil</h1><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a></div>' +
+      '<div class="stats">' +
+      '<div class="stat"><div class="val">' + d.length + '</div><div class="lib">Devis (' + ouverts + ' en cours)</div></div>' +
+      '<div class="stat jaune"><div class="val">' + impayees + '</div><div class="lib">Factures impayées</div></div>' +
+      '<div class="stat rouge"><div class="val">' + retard + '</div><div class="lib">Factures en retard</div></div>' +
+      '<div class="stat vert"><div class="val">' + fmt(encaisse) + '</div><div class="lib">Encaissé (factures payées)</div></div>' +
+      '<div class="stat"><div class="val">' + fmt(totalFacture) + '</div><div class="lib">Chiffre d\'affaires facturé (TTC)</div></div>' +
+      '</div>' +
+      '<div class="card"><h2>Derniers devis</h2>' + (lignes
+        ? '<div class="tablewrap"><table><thead><tr><th>N°</th><th>Client</th><th>Statut</th><th class="r">Total TTC</th></tr></thead><tbody>' + lignes + '</tbody></table></div>'
+        : '<p class="vide">Aucun devis pour le moment.</p>') + '</div>';
+  }
+
+  // les Clients 
+  function clients() {
+    var lignes = S.clients.map(function (c) {
+      var recherche = [c.Nom, c.code].concat(referencesClient(c.code)).join(' ');
+      return '<tr><td>' + esc(c.code) + '</td><td><a href="#/clients/' + encodeURIComponent(c.code) + '">' + esc(c.Nom) + '</a></td><td>' +
+        esc(c.telephone) + '</td><td>' + esc(c.email) + '</td><td>' + esc(c.adresse) + '</td><td><button type="button" class="btn sec petit" data-nouveau-devis-client="' +
+        esc(c.code) + '">Nouveau devis</button></td><td class="client-recherche" hidden>' + esc(recherche) + '</td></tr>';
+    }).join('');
+    app.innerHTML =
+      '<div class="entete"><h1>Clients</h1><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a></div>' +
+      '<div class="card"><p class="note">Un client est enregistré automatiquement lors de la création de son premier devis. Recherchez un client puis cliquez sur « Nouveau devis » pour lui créer un devis. Sélectionnez son nom pour consulter son historique.</p>' +
+      '<div class="recherche"><label for="rechercheClients">Rechercher par nom, code client, devis ou facture</label><input id="rechercheClients" type="search"></div>' +
+      '<h2>Clients (' + S.clients.length + ')</h2>' + (lignes
+        ? '<div class="tablewrap"><table><thead><tr><th>Code</th><th>Nom</th><th>Téléphone</th><th>E-mail</th><th>Adresse</th><th>Action</th></tr></thead><tbody id="clientsBody">' + lignes + '</tbody></table></div><p class="vide" id="aucunClientFiltre" hidden>Aucun client ne correspond à cette recherche.</p>'
+        : '<p class="vide">Aucun client enregistré.</p>') + '</div>';
+    lierBoutonsNouveauDevisClient();
+    var recherche = document.getElementById('rechercheClients');
+    if (recherche) recherche.oninput = function () {
+      var q = recherche.value.trim().toLocaleLowerCase(), trouves = 0;
+      document.querySelectorAll('#clientsBody tr').forEach(function (tr) {
+        var texte = tr.querySelector('.client-recherche').textContent.toLocaleLowerCase();
+        tr.hidden = !!q && texte.indexOf(q) === -1;
+        if (!tr.hidden) trouves++;
+      });
+      var aucun = document.getElementById('aucunClientFiltre');
+      if (aucun) aucun.hidden = trouves !== 0;
+    };
+  }
+  function detailClient(code) {
+    var c = S.clients.find(function (x) { return x.code === code; });
+    if (!c) {
+      app.innerHTML = '<div class="erreur">Client introuvable.</div><a class="btn sec" href="#/clients">← Tous les clients</a>';
+      return;
+    }
+    var devis = S.devis.filter(function (d) { return d.code_client === code; }).reverse();
+    var factures = S.factures.filter(function (f) { return f.code_client === code; }).reverse();
+    var lignesDevis = devis.map(function (d) {
+      return '<tr><td><a href="#/devis/' + encodeURIComponent(d.numero) + '">' + esc(d.numero) + '</a></td><td>' + date(d.date_devis) +
+        '</td><td>' + badge(d.statut) + '</td><td class="r">' + fmt(d.total_ttc) + '</td></tr>';
+    }).join('');
+    var lignesFactures = factures.map(function (f) {
+      return '<tr><td><a href="#/factures/' + encodeURIComponent(f.numero) + '">' + esc(f.numero) + '</a></td><td>' + date(f.date_facture) +
+        '</td><td>' + badge(f.statut) + '</td><td class="r">' + fmt(f.total_ttc) + '</td></tr>';
+    }).join('');
+    app.innerHTML =
+      '<div class="entete"><h1>Historique client</h1><div class="actions"><button type="button" class="btn" data-nouveau-devis-client="' + esc(c.code) +
+      '">Créer un devis pour ce client</button><a class="btn sec" href="#/clients">← Tous les clients</a></div></div>' +
+      '<div class="card"><div class="info"><div><span>Nom / entreprise</span>' + esc(c.Nom) + '</div><div><span>Code client</span>' + esc(c.code) +
+      '</div><div><span>Téléphone</span>' + esc(c.telephone || '—') + '</div><div><span>E-mail</span>' + esc(c.email || '—') +
+      '</div><div><span>Adresse</span>' + esc(c.adresse || '—') + '</div></div></div>' +
+      '<div class="card"><h2>Devis (' + devis.length + ')</h2>' + (lignesDevis
+        ? '<div class="tablewrap"><table><thead><tr><th>N°</th><th>Date</th><th>Statut</th><th class="r">Total TTC</th></tr></thead><tbody>' + lignesDevis + '</tbody></table></div>'
+        : '<p class="vide">Aucun devis.</p>') + '</div>' +
+      '<div class="card"><h2>Factures (' + factures.length + ')</h2>' + (lignesFactures
+        ? '<div class="tablewrap"><table><thead><tr><th>N°</th><th>Date</th><th>Statut</th><th class="r">Total TTC</th></tr></thead><tbody>' + lignesFactures + '</tbody></table></div>'
+        : '<p class="vide">Aucune facture.</p>') + '</div>';
+    lierBoutonsNouveauDevisClient();
+  }
+  function erreur(msg) {
+    var z = document.getElementById('err');
+    if (z) z.innerHTML = '<div class="erreur">' + esc(msg) + '</div>';
+    else toast(msg, true);
+  }
+
+  //  Liste des devis 
+  function listeDevis() {
+    var lignes = S.devis.slice().reverse().map(function (x) {
+      return '<tr><td><a href="#/devis/' + encodeURIComponent(x.numero) + '">' + esc(x.numero) + '</a></td><td>' + date(x.date_devis) + '</td><td>' +
+        esc(clientNom(x.code_client)) + '</td><td>' + esc(MODES[x.mode_paiement] || x.mode_paiement) + '</td><td>' + badge(x.statut) +
+        '</td><td class="r">' + fmt(x.total_ttc) + '</td></tr>';
+    }).join('');
+    app.innerHTML =
+      '<div class="entete"><h1>Devis</h1><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a></div>' +
+      '<div class="card">' + (lignes
+        ? '<div class="tablewrap"><table><thead><tr><th>N°</th><th>Date</th><th>Client</th><th>Règlement</th><th>Statut</th><th class="r">Total TTC</th></tr></thead><tbody>' + lignes + '</tbody></table></div>'
+        : '<p class="vide">Aucun devis. Cliquez sur « Nouveau devis » pour commencer.</p>') + '</div>';
+  }
+
+  //  Formulaire de nouveau devis 
+  var F = null;
+  document.addEventListener('click', function (event) {
+    var lien = event.target.closest && event.target.closest('a[href="#/devis/nouveau"]');
+    if (lien) F = null;
+  });
+  function nouveauF() {
+    return { client: '__nouveau__', nom: '', telephone: '', email: '', adresse: '', validite: aujourdhui(30), mode: 'TOTALITE', avance: 30,
+      tva: false, remise: 0,
+      categories: [{ nom: '', lignes: [{ designation: '', q: 1, prix: '' }] }],
+      etapes: [{ libelle: 'Démarrage des travaux', pct: 30, date: '' }, { libelle: 'Fin des travaux', pct: 70, date: '' }] };
+  }
+  function lierBoutonsNouveauDevisClient() {
+    document.querySelectorAll('[data-nouveau-devis-client]').forEach(function (bouton) {
+      bouton.onclick = function () {
+        F = nouveauF();
+        F.client = bouton.getAttribute('data-nouveau-devis-client');
+        var destination = '#/devis/nouveau';
+        if (location.hash === destination) route();
+        else location.hash = destination;
+      };
+    });
+  }
+  var servicesParCategorie = {
+    'Élaboration de plan': ['Étude architecturale', 'Plan de masse', 'Plan de fondation', 'Plan de structure', 'Plan électrique'],
+    'Construction': ['Étude et installation de chantier', 'Terrassement', 'Fondations', 'Maçonnerie', 'Charpente', 'Couverture', 'Finitions'],
+    'Électricité (HT, BT, MT)': ['Étude électrique', 'Installation HT', 'Installation MT', 'Installation BT', 'Câblage', 'Tableau électrique', 'Essais et mise en service'],
+    'Gestion immobilière': ['Gestion locative', 'Suivi immobilier', 'Entretien des locaux', 'État des lieux'],
+    'Plomberie': ['Alimentation en eau', 'Évacuation des eaux', 'Pose de sanitaires', 'Réseau de plomberie', 'Essais d’étanchéité'],
+    'Climatisation': ['Fourniture de climatiseur', 'Pose de climatiseur', 'Installation frigorifique', 'Entretien et maintenance'],
+    'Revêtement': ['Revêtement de sol', 'Carrelage', 'Peinture', 'Enduit mural', 'Revêtement de façade'],
+    'Expertise': ['Expertise technique', 'Diagnostic du bâtiment', 'Contrôle des travaux', 'Rapport d’expertise']
+  };
+  function categorieTrouvee(nom) {
+    var recherche = String(nom || '').toLocaleLowerCase();
+    return Object.keys(servicesParCategorie).find(function (c) { return c.toLocaleLowerCase() === recherche; });
+  }
+  function totauxF() {
+    var sousTotalHt = 0;
+    F.categories.forEach(function (c) {
+      c.lignes.forEach(function (l) {
+        sousTotalHt += Math.round((parseFloat(l.q) || 0) * (parseFloat(l.prix) || 0));
+      });
+    });
+    var remisePourcentage = parseInt(F.remise, 10) || 0;
+    var remise = Math.round(sousTotalHt * remisePourcentage / 100);
+    var ht = sousTotalHt - remise;
+    var tauxTva = F.tva ? TVA : 0;
+    var tva = Math.round(ht * tauxTva / 100);
+    return { sousTotalHt: sousTotalHt, remise: remise, remisePourcentage: remisePourcentage,
+      ht: ht, tauxTva: tauxTva, tva: tva, ttc: ht + tva };
+  }
+  function formDevis() {
+    if (!F) F = nouveauF();
+    var choixClient = F.client === '__nouveau__'
+      ? '<p class="note">Nouveau client</p>'
+      : '<p class="note">Client sélectionné : <b>' + esc(clientNom(F.client)) + ' (' + esc(F.client) + ')</b></p>';
+    var nouveauClient = F.client === '__nouveau__'
+      ? '<p class="note">Le code client et le numéro du devis seront attribués automatiquement.</p><div id="nouveauClient" class="grid"><div><label>Nom ou raison sociale *</label><input id="f_nom" data-client="nom" maxlength="100" value="' + esc(F.nom) + '"></div>' +
+        '<div><label>Téléphone</label><input id="f_tel" data-client="telephone" maxlength="30" value="' + esc(F.telephone) + '"></div>' +
+        '<div><label>E-mail</label><input id="f_mail" data-client="email" maxlength="100" value="' + esc(F.email) + '"></div>' +
+        '<div><label>Adresse</label><input id="f_adr" data-client="adresse" maxlength="150" value="' + esc(F.adresse) + '"></div></div>'
+      : (F.client ? historiqueClientHtml(F.client) : '');
+    var categories = F.categories.map(function (c, ci) {
+      var catKey = categorieTrouvee(c.nom), suggestions = servicesParCategorie[catKey] || [];
+      var options = suggestions.map(function (s) { return '<option value="' + esc(s) + '"></option>'; }).join('');
+      var lignes = c.lignes.map(function (l, li) {
+        var tot = Math.round((parseFloat(l.q) || 0) * (parseFloat(l.prix) || 0));
+        return '<div class="ligne ligne-prestation"><input maxlength="150" list="services-' + ci + '" placeholder="Sous-catégorie / prestation" value="' + esc(l.designation) + '" data-g="' + ci + '" data-l="' + li + '" data-k="designation">' +
+          '<input type="number" min="0.01" step="0.01" value="' + esc(l.q) + '" data-g="' + ci + '" data-l="' + li + '" data-k="q" aria-label="Quantité">' +
+          '<input type="number" min="1" step="1" placeholder="Prix unitaire" value="' + esc(l.prix) + '" data-g="' + ci + '" data-l="' + li + '" data-k="prix" aria-label="Prix unitaire">' +
+          '<div class="montant" data-tot="' + ci + '-' + li + '">' + (l.prix ? nb(tot) : '—') + '</div>' +
+          '<button class="btn sec petit" data-del="' + ci + '-' + li + '" title="Retirer la ligne">✕</button></div>';
+      }).join('');
+      return '<section class="groupe-devis"><div class="entete-categorie"><input maxlength="100" list="categoriesDevis" placeholder="Catégorie (ex. Construction)" value="' + esc(c.nom) + '" data-categorie="' + ci + '">' +
+        '<button class="btn sec petit" data-delcat="' + ci + '" title="Retirer la catégorie">✕</button></div><datalist id="services-' + ci + '">' + options + '</datalist>' +
+        '<div class="ligne note" style="margin-bottom:4px"><span>Sous-catégorie / prestation</span><span>Quantité</span><span class="montant">Prix unitaire</span><span class="montant">Total</span><span></span></div>' +
+        lignes + '<div class="actions"><button class="btn sec petit" data-addligne="' + ci + '">+ Ajouter une prestation</button></div></section>';
+    }).join('');
+    var t = totauxF(), ech = '';
+    if (F.mode === 'TOTALITE') {
+      ech = '<p class="note">Un seul versement de 100 % avant les travaux.</p>';
+    } else if (F.mode === 'AVANCE') {
+      var a = Math.round(t.ttc * (parseFloat(F.avance) || 0) / 100);
+      ech = '<div class="grid"><div><label>Avance à la commande (%)</label><input type="number" min="1" max="99" step="1" id="avance" value="' + esc(F.avance) + '"></div></div>' +
+        '<p class="note" id="aperAvance">' + avanceTexte(t.ttc) + '</p>';
+    } else {
+      ech = F.etapes.map(function (e, i) {
+        return '<div class="ligne etape"><input placeholder="Libellé (ex. Gros œuvre)" value="' + esc(e.libelle) + '" data-e="' + i + '" data-k="libelle">' +
+          '<input type="number" min="1" max="99" step="1" value="' + esc(e.pct) + '" data-e="' + i + '" data-k="pct" aria-label="Pourcentage">' +
+          '<input type="date" value="' + esc(e.date) + '" data-e="' + i + '" data-k="date" aria-label="Date prévue (facultatif)">' +
+          '<button class="btn sec petit" data-dele="' + i + '" title="Retirer l\'étape">✕</button></div>';
+      }).join('') + '<div class="actions"><button class="btn sec petit" id="addEtape">+ Ajouter une étape</button></div>' +
+        '<p class="note">Pourcentage total : <span class="somme" id="sommeEtapes"></span> (doit faire 100 %)</p>';
+    }
+    app.innerHTML =
+      '<div class="entete"><h1>Nouveau devis</h1><a class="btn sec" href="#/devis">Annuler</a></div><div id="err"></div>' +
+      '<div class="card"><h2>Informations</h2>' + choixClient + '<div class="grid">' +
+      '<div><label>Valable jusqu\'au</label><input type="date" id="f_valid" value="' + esc(F.validite) + '"></div>' +
+      '<div><label>Mode de paiement</label><select id="f_mode">' + Object.keys(MODES).map(function (k) {
+        return '<option value="' + k + '"' + (F.mode === k ? ' selected' : '') + '>' + esc(MODES[k]) + '</option>';
+      }).join('') + '</select></div></div>' + nouveauClient + '</div>' +
+      '<div class="card"><h2>Lignes du devis</h2><datalist id="categoriesDevis">' + Object.keys(servicesParCategorie).map(function (c) { return '<option value="' + esc(c) + '"></option>'; }).join('') + '</datalist>' +
+      categories + '<div class="actions"><button class="btn sec petit" id="addCategorie">+ Ajouter une catégorie</button></div>' +
+      '<div class="grid" style="margin-top:14px"><label class="case-option"><input id="f_tva" type="checkbox"' + (F.tva ? ' checked' : '') + '> Appliquer la TVA (' + TVA + ' %)</label>' +
+      '<div><label for="f_remise">Remise globale (%)</label><input id="f_remise" type="number" min="0" max="100" step="1" value="' + esc(F.remise) + '"><span class="note">Déduite du HT avant calcul de la TVA.</span></div></div>' +
+      '<div class="totaux" id="totaux">' + totauxHtml(t) + '</div>' +
+      '<p class="note">  </p></div>' +
+      '<div class="card"><h2>Échéancier de paiement</h2>' + ech + '</div>' +
+      '<div class="actions"><button class="btn ok" id="f_ok">Créer le devis</button></div>';
+    liaisonsForm();
+  }
+  function totauxHtml(t) {
+    var html = '';
+    if (t.remise > 0) {
+      html += '<div><span>Sous-total HT</span><span>' + fmt(t.sousTotalHt) + '</span></div>' +
+        '<div><span>Remise (' + t.remisePourcentage + ' %)</span><span>-' + fmt(t.remise) + '</span></div>';
+    }
+    html += '<div><span>Total HT</span><span>' + fmt(t.ht) + '</span></div>';
+    if (t.tauxTva > 0) {
+      html += '<div><span>TVA (' + t.tauxTva + ' %)</span><span>' + fmt(t.tva) + '</span></div>';
+    }
+    return html + '<div class="ttc"><span>TOTAL TTC</span><span>' + fmt(t.ttc) + '</span></div>';
+  }
+  function totauxDocumentHtml(doc) {
+    var remise = Number(doc.montant_remise) || 0;
+    var pourcentage = Number(doc.remise_pourcentage) || 0;
+    var taux = doc.taux_tva === null || doc.taux_tva === undefined || doc.taux_tva === ''
+      ? (Number(doc.montant_tva) > 0 ? TVA : 0) : Number(doc.taux_tva);
+    var ht = Number(doc.total_ht) || 0, html = '';
+    if (remise > 0) {
+      html += '<div><span>Sous-total HT</span><span>' + fmt(ht + remise) + '</span></div>' +
+        '<div><span>Remise (' + pourcentage + ' %)</span><span>-' + fmt(remise) + '</span></div>';
+    }
+    html += '<div><span>Total HT</span><span>' + fmt(ht) + '</span></div>';
+    if (taux > 0) {
+      html += '<div><span>TVA (' + taux + ' %)</span><span>' + fmt(doc.montant_tva) + '</span></div>';
+    }
+    return html + '<div class="ttc"><span>TOTAL TTC</span><span>' + fmt(doc.total_ttc) + '</span></div>';
+  }
+  function avanceTexte(ttc) {
+    var pct = parseFloat(F.avance) || 0, a = Math.round(ttc * pct / 100);
+    return 'Avance : ' + fmt(a) + ' (' + pct + ' %) · Solde à la livraison : ' + fmt(ttc - a) + ' (' + (100 - pct) + ' %)';
+  }
+  function historiqueClientHtml(code) {
+    var devis = S.devis.filter(function (d) { return d.code_client === code; }).slice(-3).reverse();
+    var factures = S.factures.filter(function (f) { return f.code_client === code; }).slice(-3).reverse();
+    if (!devis.length && !factures.length) return '<p class="note">Aucun historique pour ce client.</p>';
+    var lignes = devis.map(function (d) {
+      return '<li><a href="#/devis/' + encodeURIComponent(d.numero) + '">' + esc(d.numero) + '</a> — devis, ' + fmt(d.total_ttc) + '</li>';
+    }).concat(factures.map(function (f) {
+      return '<li><a href="#/factures/' + encodeURIComponent(f.numero) + '">' + esc(f.numero) + '</a> — facture, ' + fmt(f.total_ttc) + '</li>';
+    })).join('');
+    return '<div class="note">Historique récent :<ul>' + lignes + '</ul><a href="#/clients/' + encodeURIComponent(code) + '">Voir tout l’historique</a></div>';
+  }
+  function majEtapes() {
+    var s = F.etapes.reduce(function (x, e) { return x + (parseInt(e.pct, 10) || 0); }, 0), z = document.getElementById('sommeEtapes');
+    if (z) { z.textContent = s + ' %'; z.className = 'somme ' + (s === 100 ? 'bon' : 'mauvais'); }
+  }
+  function majTotaux() {
+    var t = totauxF();
+    document.getElementById('totaux').innerHTML = totauxHtml(t);
+    F.categories.forEach(function (c, ci) {
+      c.lignes.forEach(function (l, li) {
+        var z = document.querySelector('[data-tot="' + ci + '-' + li + '"]');
+        if (z) z.textContent = l.prix ? nb(Math.round((parseFloat(l.q) || 0) * (parseFloat(l.prix) || 0))) : '—';
+      });
+    });
+    var a = document.getElementById('aperAvance'); if (a) a.textContent = avanceTexte(t.ttc);
+  }
+  function liaisonsForm() {
+    document.getElementById('f_valid').onchange = function () { F.validite = this.value; };
+    document.getElementById('f_mode').onchange = function () { F.mode = this.value; formDevis(); };
+    document.getElementById('f_tva').onchange = function () { F.tva = this.checked; majTotaux(); };
+    document.getElementById('f_remise').oninput = function () { F.remise = this.value; majTotaux(); };
+    document.querySelectorAll('[data-client]').forEach(function (el) {
+      el.addEventListener('input', function () { F[el.getAttribute('data-client')] = el.value; });
+    });
+    document.querySelectorAll('[data-g][data-l]').forEach(function (el) {
+      el.addEventListener('input', function () {
+        var l = F.categories[+el.getAttribute('data-g')].lignes[+el.getAttribute('data-l')], k = el.getAttribute('data-k');
+        l[k] = el.value;
+        majTotaux();
+      });
+    });
+    document.querySelectorAll('[data-del]').forEach(function (b) {
+      b.onclick = function () {
+        var index = b.getAttribute('data-del').split('-').map(Number);
+        var groupe = F.categories[index[0]];
+        groupe.lignes.splice(index[1], 1);
+        if (!groupe.lignes.length) groupe.lignes.push({ designation: '', q: 1, prix: '' });
+        formDevis();
+      };
+    });
+    document.querySelectorAll('[data-categorie]').forEach(function (el) {
+      el.onchange = function () { F.categories[+el.getAttribute('data-categorie')].nom = el.value; formDevis(); };
+      el.oninput = function () { F.categories[+el.getAttribute('data-categorie')].nom = el.value; };
+    });
+    document.querySelectorAll('[data-delcat]').forEach(function (b) {
+      b.onclick = function () {
+        F.categories.splice(+b.getAttribute('data-delcat'), 1);
+        if (!F.categories.length) F.categories.push({ nom: '', lignes: [{ designation: '', q: 1, prix: '' }] });
+        formDevis();
+      };
+    });
+    document.querySelectorAll('[data-addligne]').forEach(function (b) {
+      b.onclick = function () { F.categories[+b.getAttribute('data-addligne')].lignes.push({ designation: '', q: 1, prix: '' }); formDevis(); };
+    });
+    document.getElementById('addCategorie').onclick = function () {
+      F.categories.push({ nom: '', lignes: [{ designation: '', q: 1, prix: '' }] });
+      formDevis();
+    };
+    var av = document.getElementById('avance');
+    if (av) av.oninput = function () { F.avance = av.value; majTotaux(); };
+    document.querySelectorAll('[data-e]').forEach(function (el) {
+      el.addEventListener('input', function () { F.etapes[+el.getAttribute('data-e')][el.getAttribute('data-k')] = el.value; majEtapes(); });
+    });
+    document.querySelectorAll('[data-dele]').forEach(function (b) {
+      b.onclick = function () { F.etapes.splice(+b.getAttribute('data-dele'), 1); formDevis(); };
+    });
+    var ae = document.getElementById('addEtape');
+    if (ae) ae.onclick = function () { F.etapes.push({ libelle: '', pct: '', date: '' }); formDevis(); };
+    majEtapes();
+    document.getElementById('f_ok').onclick = envoyerDevis;
+  }
+  function envoyerDevis() {
+    if (!F.client) return erreur('Choisissez un client depuis sa fiche ou renseignez les informations du nouveau client.');
+    if (F.client === '__nouveau__' && !F.nom.trim()) return erreur('Le nom du client ou de l’entreprise est obligatoire.');
+    var lignes = [];
+    F.categories.forEach(function (c) {
+      c.lignes.forEach(function (l) {
+        if (l.designation.trim()) lignes.push({ categorie: c.nom.trim(), designation: l.designation.trim(), q: l.q, prix: l.prix });
+      });
+    });
+    if (!lignes.length) return erreur('Ajoutez au moins une désignation de matériel ou de service.');
+    for (var i = 0; i < lignes.length; i++) {
+      if (!lignes[i].categorie) return erreur('Chaque prestation doit être rattachée à une catégorie.');
+      if (!(parseFloat(lignes[i].q) > 0)) return erreur('Chaque quantité doit être supérieure à 0.');
+      if (!(Number.isInteger(Number(lignes[i].prix)) && Number(lignes[i].prix) > 0)) return erreur('Chaque prix unitaire doit être un nombre entier supérieur à 0.');
+    }
+    var remisePourcentage = F.remise === '' ? 0 : Number(F.remise);
+    if (!Number.isInteger(remisePourcentage) || remisePourcentage < 0 || remisePourcentage > 100) {
+      return erreur('La remise doit être un pourcentage entier compris entre 0 et 100.');
+    }
+    var corps = { mode_paiement: F.mode, date_validite: F.validite,
+      taux_tva: F.tva ? TVA : 0, remise_pourcentage: remisePourcentage,
+      lignes: lignes.map(function (l) { return { categorie: l.categorie, designation: l.designation, quantite: parseFloat(l.q), prix_unitaire: parseInt(l.prix, 10) }; }) };
+    if (F.client === '__nouveau__') {
+      corps.client = { Nom: F.nom.trim(), telephone: F.telephone.trim(), email: F.email.trim(), adresse: F.adresse.trim() };
+    } else {
+      corps.code_client = F.client;
+    }
+    if (F.mode === 'AVANCE') {
+      var a = parseInt(F.avance, 10);
+      if (!(a >= 1 && a <= 99)) return erreur('L\'avance doit être comprise entre 1 et 99 %.');
+      corps.echeances = [{ libelle: 'Avance à la commande', pourcentage: a }, { libelle: 'Solde à la livraison', pourcentage: 100 - a }];
+    } else if (F.mode === 'ETAPES') {
+      var somme = 0;
+      if (F.etapes.length < 2) return erreur('Le paiement par étapes demande au moins 2 étapes.');
+      corps.echeances = [];
+      for (var j = 0; j < F.etapes.length; j++) {
+        var e = F.etapes[j], p = parseInt(e.pct, 10);
+        if (!e.libelle.trim() || !(p >= 1)) return erreur('Chaque étape doit avoir un libellé et un pourcentage supérieur à 0.');
+        somme += p;
+        var o = { libelle: e.libelle.trim(), pourcentage: p };
+        if (e.date) o.date_prevue = e.date;
+        corps.echeances.push(o);
+      }
+      if (somme !== 100) return erreur('La somme des pourcentages doit faire 100 % (actuellement ' + somme + ' %).');
+    }
+    var bouton = document.getElementById('f_ok'); bouton.disabled = true;
+    api('POST', '/devis', corps).then(function (r) {
+      F = null;
+      toast(r.client_reutilise
+        ? 'Devis ' + r.numero + ' créé pour le client existant ' + r.code_client
+        : 'Devis ' + r.numero + ' créé');
+      location.hash = '#/devis/' + encodeURIComponent(r.numero);
+    }).catch(function (e) { bouton.disabled = false; erreur(e.message); });
+  }
+
+  //  Détail d'un devis 
+  function detailDevis(numero) {
+    api('GET', '/devis/' + encodeURIComponent(numero)).then(function (d) {
+      var facture = S.factures.find(function (f) { return f.numero_devis === d.numero; });
+      var categorieCourante = null;
+      var lignes = d.lignes.map(function (l) {
+        var rows = '', categorie = l.categorie || '';
+        if (categorie && categorie !== categorieCourante) rows += '<tr class="ligne-categorie"><td colspan="5">' + esc(categorie) + '</td></tr>';
+        categorieCourante = categorie;
+        rows += '<tr><td class="c">' + l.no_ligne + '</td><td>' + esc(l.designation) + '</td><td class="c">' + qte(l.quantite) + '</td><td class="r">' +
+          nb(l.prix_unitaire) + '</td><td class="r">' + nb(l.total_ligne) + '</td></tr>';
+        return rows;
+      }).join('');
+      var ech = d.echeances.map(function (e) {
+        return '<tr><td class="c">' + e.no_echeance + '</td><td>' + esc(e.libelle) + '</td><td class="c">' + e.pourcentage + ' %</td><td class="r">' +
+          fmt(e.montant) + '</td><td class="c">' + date(e.date_prevue) + '</td></tr>';
+      }).join('');
+      var actions = '<a class="btn sec" target="_blank" rel="noopener" href="' + BASE + '/devis/' + encodeURIComponent(d.numero) + '/pdf">Imprimer le PDF</a>';
+      if (d.statut === 'Ouvert') actions += '<button class="btn" data-st="Validé">Valider le devis</button>';
+      if (d.statut === 'Validé') actions += '<button class="btn ok" data-st="Accepté">Le client accepte</button><button class="btn danger" data-st="Refusé">Le client refuse</button>';
+      var blocFacture = '';
+      if (d.statut === 'Accepté') {
+        blocFacture = facture
+          ? '<p>Ce devis a déjà été facturé : <a href="#/factures/' + encodeURIComponent(facture.numero) + '">' + esc(facture.numero) + '</a>.</p>'
+          : '<div class="card"><h2>Facturation</h2><div class="grid"><div><label>Date d\'échéance de la facture</label><input type="date" id="fac_ech" value="' + aujourdhui(30) +
+            '"></div></div><div class="actions"><button class="btn ok" id="fac_ok">Créer la facture</button></div></div>';
+      }
+      app.innerHTML =
+        '<div class="entete"><h1>Devis ' + esc(d.numero) + ' ' + badge(d.statut) + '</h1><a class="btn sec" href="#/devis">← Tous les devis</a></div>' +
+        '<div class="card"><div class="info">' +
+        '<div><span>Client</span>' + esc(clientNom(d.code_client)) + ' (' + esc(d.code_client) + ')</div>' +
+        '<div><span>Date</span>' + date(d.date_devis) + '</div><div><span>Valable jusqu\'au</span>' + date(d.date_validite) + '</div>' +
+        '<div><span>Règlement</span>' + esc(MODES[d.mode_paiement] || d.mode_paiement) + '</div></div>' +
+        '<div class="actions">' + actions + '</div></div>' +
+        '<div class="card"><h2>Lignes</h2><div class="tablewrap"><table><thead><tr><th class="c">N°</th><th>Désignation</th><th class="c">Quantité</th><th class="r">Prix unitaire</th><th class="r">Total</th></tr></thead><tbody>' + lignes + '</tbody></table></div>' +
+        '<div class="totaux">' + totauxDocumentHtml(d) + '</div></div>' +
+        '<div class="card"><h2>Échéancier de paiement</h2><div class="tablewrap"><table><thead><tr><th class="c">N°</th><th>Libellé</th><th class="c">%</th><th class="r">Montant</th><th class="c">Date prévue</th></tr></thead><tbody>' + ech + '</tbody></table></div></div>' +
+        blocFacture;
+      document.querySelectorAll('[data-st]').forEach(function (b) {
+        b.onclick = function () {
+          b.disabled = true;
+          api('POST', '/devis/' + encodeURIComponent(d.numero) + '/statut', { statut: b.getAttribute('data-st') })
+            .then(function () { toast('Statut mis à jour'); route(); })
+            .catch(function (e) { b.disabled = false; toast(e.message, true); });
+        };
+      });
+      var fo = document.getElementById('fac_ok');
+      if (fo) fo.onclick = function () {
+        fo.disabled = true;
+        var corps = document.getElementById('fac_ech').value ? { date_echeance: document.getElementById('fac_ech').value } : undefined;
+        api('POST', '/devis/' + encodeURIComponent(d.numero) + '/facture', corps).then(function (r) {
+          toast('Facture ' + r.numero + ' créée'); location.hash = '#/factures/' + encodeURIComponent(r.numero);
+        }).catch(function (e) { fo.disabled = false; toast(e.message, true); });
+      };
+    }).catch(function (e) { app.innerHTML = '<div class="erreur">' + esc(e.message) + '</div><a class="btn sec" href="#/devis">← Tous les devis</a>'; });
+  }
+
+  //  Factures 
+  function listeFactures() {
+    var lignes = S.factures.slice().reverse().map(function (x) {
+      return '<tr><td><a href="#/factures/' + encodeURIComponent(x.numero) + '">' + esc(x.numero) + '</a></td><td>' + date(x.date_facture) + '</td><td>' +
+        esc(clientNom(x.code_client)) + '</td><td>' + date(x.date_echeance) + '</td><td>' + badge(x.statut) + '</td><td class="r">' + fmt(x.total_ttc) + '</td></tr>';
+    }).join('');
+    app.innerHTML =
+      '<div class="entete"><h1>Factures</h1></div><div class="card">' + (lignes
+        ? '<div class="tablewrap"><table><thead><tr><th>N°</th><th>Date</th><th>Client</th><th>Échéance</th><th>Statut</th><th class="r">Total TTC</th></tr></thead><tbody>' + lignes + '</tbody></table></div>'
+        : '<p class="vide">Aucune facture. Une facture se crée à partir d\'un devis accepté.</p>') + '</div>';
+  }
+  function detailFacture(numero) {
+    api('GET', '/factures/' + encodeURIComponent(numero)).then(function (f) {
+      var categorieCourante = null;
+      var lignes = f.lignes.map(function (l) {
+        var rows = '', categorie = l.categorie || '';
+        if (categorie && categorie !== categorieCourante) rows += '<tr class="ligne-categorie"><td colspan="5">' + esc(categorie) + '</td></tr>';
+        categorieCourante = categorie;
+        rows += '<tr><td class="c">' + l.no_ligne + '</td><td>' + esc(l.designation) + '</td><td class="c">' + qte(l.quantite) + '</td><td class="r">' +
+          nb(l.prix_unitaire) + '</td><td class="r">' + nb(l.total_ligne) + '</td></tr>';
+        return rows;
+      }).join('');
+      var ech = f.echeances.map(function (e) {
+        var action = e.statut === 'Payée' ? '' : '<button class="btn ok petit" data-pay="' + e.no_echeance + '">Enregistrer le paiement</button>';
+        return '<tr><td class="c">' + e.no_echeance + '</td><td>' + esc(e.libelle) + '</td><td class="c">' + e.pourcentage + ' %</td><td class="r">' +
+          fmt(e.montant) + '</td><td class="c">' + badge(e.statut) + '</td><td class="c">' + action + '</td></tr>';
+      }).join('');
+      app.innerHTML =
+        '<div class="entete"><h1>Facture ' + esc(f.numero) + ' ' + badge(f.statut) + '</h1><a class="btn sec" href="#/factures">← Toutes les factures</a></div>' +
+        '<div class="card"><div class="info">' +
+        '<div><span>Client</span>' + esc(clientNom(f.code_client)) + ' (' + esc(f.code_client) + ')</div>' +
+        '<div><span>Date</span>' + date(f.date_facture) + '</div><div><span>Échéance</span>' + date(f.date_echeance) + '</div>' +
+        '<div><span>Devis d\'origine</span>' + (f.numero_devis ? '<a href="#/devis/' + encodeURIComponent(f.numero_devis) + '">' + esc(f.numero_devis) + '</a>' : '—') + '</div></div>' +
+        '<div class="actions"><a class="btn sec" target="_blank" rel="noopener" href="' + BASE + '/factures/' + encodeURIComponent(f.numero) + '/pdf">Imprimer le PDF</a></div></div>' +
+        '<div class="card"><h2>Lignes</h2><div class="tablewrap"><table><thead><tr><th class="c">N°</th><th>Désignation</th><th class="c">Quantité</th><th class="r">Prix unitaire</th><th class="r">Total</th></tr></thead><tbody>' + lignes + '</tbody></table></div>' +
+        '<div class="totaux">' + totauxDocumentHtml(f) + '</div></div>' +
+        '<div class="card"><h2>Paiements</h2>' + (ech
+          ? '<div class="tablewrap"><table><thead><tr><th class="c">N°</th><th>Libellé</th><th class="c">%</th><th class="r">Montant</th><th class="c">Statut</th><th class="c"></th></tr></thead><tbody>' + ech + '</tbody></table></div>' +
+            '<p class="somme ' + (f.reste_a_payer === 0 ? 'bon' : '') + '" style="text-align:right;margin:10px 0 0">Reste à payer : ' + fmt(f.reste_a_payer) + '</p>'
+          : '<p class="vide">Cette facture n\'a pas d\'échéancier.</p>') + '</div>';
+      document.querySelectorAll('[data-pay]').forEach(function (b) {
+        b.onclick = function () {
+          if (!window.confirm('Confirmer le paiement de l\'échéance ' + b.getAttribute('data-pay') + ' ?')) return;
+          b.disabled = true;
+          api('POST', '/factures/' + encodeURIComponent(f.numero) + '/paiement', { no_echeance: parseInt(b.getAttribute('data-pay'), 10) })
+            .then(function () { toast('Paiement enregistré'); route(); })
+            .catch(function (e) { b.disabled = false; toast(e.message, true); });
+        };
+      });
+    }).catch(function (e) { app.innerHTML = '<div class="erreur">' + esc(e.message) + '</div><a class="btn sec" href="#/factures">← Toutes les factures</a>'; });
+  }
+
+  route();
+})();
+</script>
+</body>
+</html>
