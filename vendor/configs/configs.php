@@ -15,20 +15,26 @@ foreach (glob("App/*/Tables/*.php") as $filename) {
 $declared_classes_after = get_declared_classes();
 $new_tables = array_diff($declared_classes_after, $declared_classes_before);
 
-if(isset($_GET['SystemUpdateSchema'])) {
+// Mise à jour du schéma en ligne de commande uniquement : php bin/installer.php
+if(PHP_SAPI === 'cli' && isset($_GET['SystemUpdateSchema'])) {
     $isOK = false;
     foreach ($new_tables as $object) {
         $base = db;
         $t = new $object;
         if (!$base->table_exists($t->table_name)) {
             $e = $base->executeQuery($t->MySQL_CreateQuery());
+            if ($e) { while ($e->nextRowset()) {} $e->closeCursor(); }   // libère la requête avant la suivante
             if($base->getError()[0]>0){
                 echo Error($base->getError()[2].'. Error on table Table: '.$t->table_name);
             }
         } else {
-            $e = $base->executeQuery($t->MySQL_UpdateSchema());
-            if($base->getError()[0]>0){
-                echo Error("Table: '".$t->table_name."' ".$base->getError()[2]);
+            $schemaQuery = $t->MySQL_UpdateSchema();
+            if ($schemaQuery !== '') {
+                $e = $base->executeQuery($schemaQuery);
+                if ($e) { while ($e->nextRowset()) {} $e->closeCursor(); }   // libère la requête avant la suivante
+                if($base->getError()[0]>0){
+                    echo Error("Table: '".$t->table_name."' ".$base->getError()[2]);
+                }
             }
         }
         $isOK = true;

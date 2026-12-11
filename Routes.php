@@ -6,6 +6,46 @@
 
 header('Content-Type: application/json; charset=utf-8');
 
+exigerAcces();   // aucune route métier sans employé connecté (App/Authentification.php)
+
+//  CONNEXION
+
+App::route('POST', '/connexion', function () {
+    // Le type JSON empêche un formulaire d'un autre site d'ouvrir une session
+    if (stripos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== 0) {
+        ErrorCode(400, 'Requête JSON attendue');
+    }
+    $data = getSecureJsonInput();
+    $email = is_array($data) && is_string($data['email'] ?? null) ? strtolower(trim($data['email'])) : '';
+    $motDePasse = is_array($data) && is_string($data['mot_de_passe'] ?? null) ? $data['mot_de_passe'] : '';
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $motDePasse === '') {
+        ErrorCode(400, 'E-mail et mot de passe obligatoires');
+    }
+    if (!Security::checkLoginAttempts($email)) {
+        ErrorCode(429, 'Trop de tentatives. Réessayez plus tard.');
+    }
+    $user = employeActif($email);
+    if ($user === null || !Security::verifyPassword($motDePasse, $user->Password->value)) {
+        Security::recordLoginAttempt($email, false);
+        ErrorCode(401, 'E-mail ou mot de passe incorrect');
+    }
+    Security::recordLoginAttempt($email, true);
+    session_regenerate_id(true);
+    $_SESSION['employe'] = $email;
+    $_SESSION['derniere_activite'] = time();
+    $_SESSION['jeton_csrf'] = bin2hex(random_bytes(32));
+    reponseSession($user);
+});
+
+App::route('GET', '/session', function () {
+    reponseSession(employeActif($_SESSION['employe']));
+});
+
+App::route('POST', '/deconnexion', function () {
+    fermerSession();
+    echo json_encode(['status' => 200]);
+});
+
 App::route('GET', '/', function () {
     header('location: public/bien.html');
 });
@@ -771,7 +811,7 @@ App::route('POST', '/devis/{numero}/facture', function ($numero) {
     ], JSON_UNESCAPED_UNICODE);
 });
 
-// ── Enregistrer le paiement d'une échéance ────────────────────
+// ── Enregistrer le paiement d'une échéance 
 // Quand toutes les échéances sont payées, la facture passe à « Payée »
 App::route('POST', '/factures/{numero}/paiement', function ($numero) {
     $numero = urldecode($numero);
@@ -907,7 +947,7 @@ function lireEntreprise() {
     return $res;
 }
 
-// Informations du client pour le bloc « Client »
+// Informations du client 
 function infosClient($code) {
     $res = ['code' => $code, 'nom' => '', 'adresse' => '', 'telephone' => '', 'email' => ''];
     $c = new Client();
@@ -979,7 +1019,7 @@ function envoyerPdf($pdf, $nomFichier) {
     echo $contenu;
 }
 
-// ── PDF d'un devis ────────────────────────────────────────────
+//  PDF d'un devis 
 App::route('GET', '/devis/{numero}/pdf', function ($numero) {
     $numero = urldecode($numero);
     if (!preg_match('/^DEV-\d{4}-\d{3,}$/', $numero)) {
@@ -1012,7 +1052,7 @@ App::route('GET', '/devis/{numero}/pdf', function ($numero) {
     envoyerPdf(BienPdf::creer($doc, infosClient($codeClient), lireEntreprise()), 'Devis-' . $numero . '.pdf');
 });
 
-// ── PDF d'une facture ─────────────────────────────────────────
+//  PDF d'une facture 
 App::route('GET', '/factures/{numero}/pdf', function ($numero) {
     $numero = urldecode($numero);
     if (!preg_match('/^FAC-\d{4}-\d{3,}$/', $numero)) {

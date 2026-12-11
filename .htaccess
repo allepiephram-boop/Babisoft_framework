@@ -27,6 +27,7 @@ RedirectMatch 403 /\.well-known
 RedirectMatch 403 /Apps
 RedirectMatch 403 /vendor
 RedirectMatch 403 /Modules
+RedirectMatch 403 (?i)/(docs|bin|App)(/|$)
 
 # Masquer la signature du serveur
 <IfModule mod_headers.c>

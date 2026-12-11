@@ -93,6 +93,7 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
       <a href="#/factures" data-vue="factures">Factures</a>
        <a href="#/clients" data-vue="clients">Clients</a>
   </nav>
+  <div id="compte" hidden style="margin-left:auto"><span id="compte-nom"></span> <button class="btn sec petit" id="deconnexion">Se déconnecter</button></div>
 </header>
 <main id="app"><p class="vide">Chargement…</p></main>
 <div id="toast"></div>
@@ -129,15 +130,23 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
     d.textContent = msg; if (erreur) d.className = 'err'; z.appendChild(d);
     setTimeout(function () { d.remove(); }, erreur ? 7000 : 3500);
   }
+  var SESSION = null;   // employé connecté
   function api(methode, url, corps, essai) {
+    var entetes = { 'Content-Type': 'application/json' };
+    if (SESSION) entetes['X-CSRF-Token'] = SESSION.jeton;
     return fetch(BASE + url, {
       method: methode,
-      headers: { 'Content-Type': 'application/json' },
+      headers: entetes,
       body: corps ? JSON.stringify(corps) : undefined
     }).then(function (r) {
       return r.text().then(function (t) {
         var data = null;
         try { data = JSON.parse(t); } catch (e) {  }
+        // Session absente ou expirée : retour à la connexion, la suite est abandonnée
+        if (r.status === 401 && url !== '/connexion') {
+          afficherConnexion();
+          return new Promise(function () {});
+        }
         if (!r.ok) {
           // Une lecture qui  a échoue côté serveur est retentée une seule fois
           if (methode === 'GET' && r.status >= 500 && !essai) {
@@ -206,7 +215,35 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
       document.getElementById('reessayer').onclick = route;
     });
   }
-  window.addEventListener('hashchange', route);
+  window.addEventListener('hashchange', function () { if (SESSION) route(); });
+
+  // Connexion
+  function ouvrirSession(s) {
+    SESSION = s;
+    document.getElementById('menu').hidden = false;
+    document.getElementById('compte').hidden = false;
+    document.getElementById('compte-nom').textContent = s.nom || s.email;
+    route();
+  }
+  function afficherConnexion() {
+    SESSION = null;
+    S = { clients: [], devis: [], factures: [] };
+    document.getElementById('menu').hidden = true;
+    document.getElementById('compte').hidden = true;
+    app.innerHTML = '<form class="card" id="connexion" style="max-width:360px;margin:40px auto"><h2>Connexion</h2>' +
+      '<p><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required></p>' +
+      '<p><label for="mdp">Mot de passe</label><input id="mdp" type="password" autocomplete="current-password" required></p>' +
+      '<button class="btn" type="submit">Se connecter</button></form>';
+    document.getElementById('connexion').onsubmit = function (ev) {
+      ev.preventDefault();
+      api('POST', '/connexion', { email: document.getElementById('email').value, mot_de_passe: document.getElementById('mdp').value })
+        .then(ouvrirSession)
+        .catch(function (e) { toast(e.message, true); });
+    };
+  }
+  document.getElementById('deconnexion').onclick = function () {
+    api('POST', '/deconnexion').then(afficherConnexion).catch(function (e) { toast(e.message, true); });
+  };
 
   // Accueil
   function accueil() {
@@ -701,7 +738,9 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
     }).catch(function (e) { app.innerHTML = '<div class="erreur">' + esc(e.message) + '</div><a class="btn sec" href="#/factures">← Toutes les factures</a>'; });
   }
 
-  route();
+  api('GET', '/session').then(ouvrirSession).catch(function (e) {
+    app.innerHTML = '<div class="erreur">Impossible de joindre l\'API. ' + esc(e.message) + '</div>';
+  });
 })();
 </script>
 </body>

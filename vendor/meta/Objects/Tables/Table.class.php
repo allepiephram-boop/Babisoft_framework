@@ -543,15 +543,15 @@
         }
 
         public function MySQL_UpdateSchema(){
-            $query = 'ALTER TABLE `'.$this->_name.'` ';
+            $columns = [];
             foreach ($this->_fields as $field) {
                 if(!db->column_exist($this->_name, $field->_name))
-                    $query .= ' ADD COLUMN `'.$field->_name.'` '.$field->_type.',';
+                    $columns[] = 'ADD COLUMN `'.$field->_name.'` '.$field->_type;
             }
-            $query = substr($query, 0,strlen($query)-1). ';'."\n";
-
-
-            return $query;
+            if (!$columns) {
+                return '';
+            }
+            return 'ALTER TABLE `'.$this->_name.'` '.implode(', ', $columns).';'."\n";
         }
 
         public function MySQL_InsertQuery(){
@@ -647,19 +647,17 @@
             if(Count($this->_recordSet) <= 0)
                 array_push($this->_recordSet, $this);
 
-            $r = '[';
+            // json_encode échappe les retours à la ligne, tabulations et guillemets
+            $lignes = [];
             foreach ($this->_recordSet as $record) {
-                $r .= '{';
+                $ligne = [];
                 foreach ($record->_fields as $field) {
-                    $r .= '"' . $field->_name . '":"' . $field->_value . '",';
+                    $ligne[$field->_name] = (string) $field->_value;
                 }
-                $r = substr($r, 0, strlen($r) - 1);
-                $r .= '},';
+                $lignes[] = $ligne;
             }
-            $r = substr($r, 0, strlen($r) - 1);
-            $r .= ']';
 
-            return $r;
+            return json_encode($lignes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
         }
 
         private function checkTableRelation($field, $value){
