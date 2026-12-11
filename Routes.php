@@ -792,6 +792,10 @@ App::route('POST', '/devis/{numero}/facture', function ($numero) {
         db->commit();
     } catch (Throwable $ex) {
         db->rollback();
+        // Deux demandes simultanées : la base refuse la seconde facture
+        if (strpos($ex->getMessage(), 'uk_facture_devis') !== false) {
+            ErrorCode(409, "Le devis '$numero' a déjà été facturé");
+        }
         ErrorCode(500, 'Erreur lors de l\'enregistrement de la facture');
     }
 
