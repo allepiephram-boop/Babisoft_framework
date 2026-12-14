@@ -2,3 +2,4 @@ vendor/env.php
 vendor/security.log
 *.log
 security.log
+entreprise.php

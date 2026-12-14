@@ -355,6 +355,7 @@ App::route('GET', '/devis/{numero}', function ($numero) {
         'statut', 'mode_paiement', 'total_ht', 'montant_tva', 'total_ttc', 'taux_tva',
         'remise_pourcentage', 'montant_remise']);
     $res['taux_tva'] = tauxTvaDocument($devis);
+    $res['objet'] = champOptionnel($devis, 'objet');
 
     $res['lignes'] = [];
     $l = new LigneDevis();
@@ -389,6 +390,11 @@ App::route('POST', '/devis', function () {
     $nouveauClient = $data['client'] ?? null;
     $lignes     = $data['lignes'] ?? [];
     $mode       = $data['mode_paiement'] ?? 'TOTALITE';
+    $objet      = $data['objet'] ?? '';   // facultatif
+    if (!is_string($objet) || mb_strlen(trim($objet)) > 150 || preg_match('/[\x00-\x1F]/', $objet)) {
+        ErrorCode(400, 'L\'objet du devis ne peut pas dépasser 150 caractères');
+    }
+    $objet = trim($objet);
     $clientReutilise = false;
 
     if ($nouveauClient !== null) {
@@ -556,6 +562,7 @@ App::route('POST', '/devis', function () {
         $devis->Validate('code_client',   $codeClient);
         $devis->Validate('statut',        'Ouvert');
         $devis->Validate('mode_paiement', $mode);
+        $devis->Validate('objet',         $objet);
         $devis->Validate('total_ht',      (string) $totalHt);
         $devis->Validate('montant_tva',   (string) $tva);
         $devis->Validate('total_ttc',     (string) $ttc);
@@ -995,6 +1002,19 @@ function lireEntreprise() {
     } catch (Throwable $ex) {
         // l'en-tête s'imprimera avec des emplacements à compléter
     }
+
+    // entreprise.php (à la racine) a le dernier mot : les valeurs non vides remplacent les autres
+    $fichier = __DIR__ . '/entreprise.php';
+    if (is_file($fichier)) {
+        $infos = include $fichier;
+        if (is_array($infos)) {
+            foreach ($infos as $cle => $valeur) {
+                if (is_scalar($valeur) && trim((string) $valeur) !== '') {
+                    $res[$cle] = trim((string) $valeur);
+                }
+            }
+        }
+    }
     return $res;
 }
 
@@ -1063,6 +1083,10 @@ function echeancesPourPdf($numeroDevis) {
 // Envoie le PDF au navigateur (?telecharger=1 pour forcer le téléchargement)
 function envoyerPdf($pdf, $nomFichier) {
     $contenu = $pdf->Output('S');
+    // Écarte les lignes vides émises par certains fichiers : elles tronquaient la fin du PDF
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
     $mode = isset($_GET['telecharger']) ? 'attachment' : 'inline';
     header('Content-Type: application/pdf');
     header('Content-Disposition: ' . $mode . '; filename="' . $nomFichier . '"');

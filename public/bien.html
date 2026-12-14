@@ -356,7 +356,7 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
     if (lien) F = null;
   });
   function nouveauF() {
-    return { client: '__nouveau__', nom: '', telephone: '', email: '', adresse: '', validite: aujourdhui(30), mode: 'TOTALITE', avance: 30,
+    return { client: '__nouveau__', nom: '', telephone: '', email: '', adresse: '', validite: aujourdhui(30), objet: '', mode: 'TOTALITE', avance: 30,
       tva: false, remise: 0,
       categories: [{ nom: '', lignes: [{ designation: '', q: 1, prix: '' }] }],
       etapes: [{ libelle: 'Démarrage des travaux', pct: 30, date: '' }, { libelle: 'Fin des travaux', pct: 70, date: '' }] };
@@ -447,6 +447,7 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
     app.innerHTML =
       '<div class="entete"><h1>Nouveau devis</h1><a class="btn sec" href="#/devis">Annuler</a></div><div id="err"></div>' +
       '<div class="card"><h2>Informations</h2>' + choixClient + '<div class="grid">' +
+      '<div><label for="f_objet">Objet du devis (facultatif)</label><input id="f_objet" maxlength="150" placeholder="Ex. : Installation électrique du bureau" value="' + esc(F.objet) + '"></div>' +
       '<div><label>Valable jusqu\'au</label><input type="date" id="f_valid" value="' + esc(F.validite) + '"></div>' +
       '<div><label>Mode de paiement</label><select id="f_mode">' + Object.keys(MODES).map(function (k) {
         return '<option value="' + k + '"' + (F.mode === k ? ' selected' : '') + '>' + esc(MODES[k]) + '</option>';
@@ -520,6 +521,7 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
     var a = document.getElementById('aperAvance'); if (a) a.textContent = avanceTexte(t.ttc);
   }
   function liaisonsForm() {
+    document.getElementById('f_objet').oninput = function () { F.objet = this.value; };
     document.getElementById('f_valid').onchange = function () { F.validite = this.value; };
     document.getElementById('f_mode').onchange = function () { F.mode = this.value; formDevis(); };
     document.getElementById('f_tva').onchange = function () { F.tva = this.checked; majTotaux(); };
@@ -593,7 +595,7 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
     if (!Number.isInteger(remisePourcentage) || remisePourcentage < 0 || remisePourcentage > 100) {
       return erreur('La remise doit être un pourcentage entier compris entre 0 et 100.');
     }
-    var corps = { mode_paiement: F.mode, date_validite: F.validite,
+    var corps = { mode_paiement: F.mode, date_validite: F.validite, objet: F.objet.trim(),
       taux_tva: F.tva ? TVA : 0, remise_pourcentage: remisePourcentage,
       lignes: lignes.map(function (l) { return { categorie: l.categorie, designation: l.designation, quantite: parseFloat(l.q), prix_unitaire: parseInt(l.prix, 10) }; }) };
     if (F.client === '__nouveau__') {
@@ -661,6 +663,7 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
         '<div class="card"><div class="info">' +
         '<div><span>Client</span>' + esc(clientNom(d.code_client)) + ' (' + esc(d.code_client) + ')</div>' +
         '<div><span>Date</span>' + date(d.date_devis) + '</div><div><span>Valable jusqu\'au</span>' + date(d.date_validite) + '</div>' +
+        (d.objet ? '<div><span>Objet</span>' + esc(d.objet) + '</div>' : '') +
         '<div><span>Règlement</span>' + esc(MODES[d.mode_paiement] || d.mode_paiement) + '</div></div>' +
         '<div class="actions">' + actions + '</div></div>' +
         '<div class="card"><h2>Lignes</h2><div class="tablewrap"><table><thead><tr><th class="c">N°</th><th>Désignation</th><th class="c">Quantité</th><th class="r">Prix unitaire</th><th class="r">Total</th></tr></thead><tbody>' + lignes + '</tbody></table></div>' +

@@ -1,4 +1,5 @@
 <?php
+ob_start();   // retient les lignes vides émises par certains fichiers (voir envoyerPdf)
 
 use Random\Engine\Secure;
 if (!isset($_SESSION)) {
