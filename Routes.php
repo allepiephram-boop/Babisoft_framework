@@ -711,6 +711,17 @@ App::route('GET', '/factures/{numero}', function ($numero) {
         }
     }
     $res['reste_a_payer'] = $reste;
+
+    $res['paiements'] = [];
+    $p = new Paiement();
+    $p->setRange('numero_facture', $numero);
+    $rows = $p->FindSet();
+    if ($rows) {
+        foreach ($rows as $r) {
+            $res['paiements'][] = bienChamps($r, ['no_echeance', 'date_paiement', 'montant',
+                'moyen', 'reference', 'saisi_par']);
+        }
+    }
     echo json_encode($res, JSON_UNESCAPED_UNICODE);
 });
 
@@ -829,6 +840,25 @@ App::route('POST', '/factures/{numero}/paiement', function ($numero) {
     }
     $no = (string) (int) $no;
 
+    $moyen = $data['moyen'] ?? '';
+    if (!in_array($moyen, ['Espèces', 'Virement', 'Chèque', 'Mobile Money'], true)) {
+        ErrorCode(400, 'Moyen de paiement obligatoire : Espèces, Virement, Chèque ou Mobile Money');
+    }
+    $datePaiement = $data['date_paiement'] ?? date('Y-m-d');
+    $d = is_string($datePaiement) ? DateTime::createFromFormat('!Y-m-d', $datePaiement) : false;
+    if (!$d || $d->format('Y-m-d') !== $datePaiement || $datePaiement > date('Y-m-d')) {
+        ErrorCode(400, 'Date de paiement invalide ou dans le futur');
+    }
+    $reference = $data['reference'] ?? '';   // facultative
+    if (!is_string($reference) || mb_strlen(trim($reference)) > 60 || preg_match('/[\x00-\x1F"\\\\]/', $reference)) {
+        ErrorCode(400, 'Référence invalide (60 caractères maximum, sans guillemets)');
+    }
+    $reference = trim($reference);
+
+    // Verrou : deux paiements sur la même facture passent l'un après l'autre
+    // (le format du numéro est contrôlé plus haut)
+    db->getResult("SELECT numero FROM facture WHERE numero = '$numero' FOR UPDATE");
+
     $facture = new Facture();
     if (!$facture->get($numero)) {
         ErrorCode(404, "Facture '$numero' introuvable");
@@ -848,19 +878,36 @@ App::route('POST', '/factures/{numero}/paiement', function ($numero) {
     if ($echeance->statut->value === 'Payée') {
         ErrorCode(409, "L'échéance $no est déjà payée");
     }
+    try {
+        $paiement = new Paiement();
+        $paiement->Validate('numero_devis', $numeroDevis);
+        $paiement->Validate('no_echeance', $no);
+        $paiement->Validate('numero_facture', $numero);
+        $paiement->Validate('date_paiement', $datePaiement);
+        $paiement->Validate('montant', (string) $echeance->montant->value);
+        $paiement->Validate('moyen', $moyen);
+        $paiement->Validate('reference', $reference);
+        $paiement->Validate('saisi_par', $_SESSION['employe']);
+        $paiement->Insert();
+    } catch (Throwable $ex) {
+        db->rollback();
+        if (strpos($ex->getMessage(), 'Duplicate') !== false) {
+            ErrorCode(409, "L'échéance $no est déjà payée");
+        }
+        ErrorCode(500, 'Erreur lors de l\'enregistrement du paiement');
+    }
+
     $echeance->Validate('statut', 'Payée');
     $echeance->Modify();
 
     // Reste-t-il des échéances à payer ?
     $reste = 0;
-    $toutes = new EcheanceDevis();
-    $toutes->setRange('numero_devis', $numeroDevis);
-    $rows = $toutes->FindSet();
-    if ($rows) { 
-        foreach ($rows as $r) {
-            if ($r->statut->value !== 'Payée') {
-                $reste += (int) $r->montant->value;
-            }
+    // FOR UPDATE : lit l'état le plus récent, y compris un paiement simultané
+    $numeroSql = preg_replace('/[^A-Z0-9-]/', '', $numeroDevis);
+    $rows = db->getResult("SELECT montant, statut FROM echeance_devis WHERE numero_devis = '$numeroSql' FOR UPDATE");
+    foreach ($rows ?: [] as $r) {
+        if ($r['statut'] !== 'Payée') {
+            $reste += (int) $r['montant'];
         }
     }
     $statutFacture = $facture->statut->value;

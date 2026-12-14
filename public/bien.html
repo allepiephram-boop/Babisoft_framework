@@ -713,6 +713,11 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
         return '<tr><td class="c">' + e.no_echeance + '</td><td>' + esc(e.libelle) + '</td><td class="c">' + e.pourcentage + ' %</td><td class="r">' +
           fmt(e.montant) + '</td><td class="c">' + badge(e.statut) + '</td><td class="c">' + action + '</td></tr>';
       }).join('');
+      var historique = (f.paiements || []).map(function (p) {
+        var e = f.echeances.filter(function (x) { return String(x.no_echeance) === String(p.no_echeance); })[0];
+        return '<tr><td>' + date(p.date_paiement) + '</td><td>' + esc(e ? e.libelle : p.no_echeance) + '</td><td class="r">' + fmt(p.montant) +
+          '</td><td>' + esc(p.moyen) + '</td><td>' + esc(p.reference || '—') + '</td><td>' + esc(p.saisi_par) + '</td></tr>';
+      }).join('');
       app.innerHTML =
         '<div class="entete"><h1>Facture ' + esc(f.numero) + ' ' + badge(f.statut) + '</h1><a class="btn sec" href="#/factures">← Toutes les factures</a></div>' +
         '<div class="card"><div class="info">' +
@@ -725,14 +730,36 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
         '<div class="card"><h2>Paiements</h2>' + (ech
           ? '<div class="tablewrap"><table><thead><tr><th class="c">N°</th><th>Libellé</th><th class="c">%</th><th class="r">Montant</th><th class="c">Statut</th><th class="c"></th></tr></thead><tbody>' + ech + '</tbody></table></div>' +
             '<p class="somme ' + (f.reste_a_payer === 0 ? 'bon' : '') + '" style="text-align:right;margin:10px 0 0">Reste à payer : ' + fmt(f.reste_a_payer) + '</p>'
-          : '<p class="vide">Cette facture n\'a pas d\'échéancier.</p>') + '</div>';
+          : '<p class="vide">Cette facture n\'a pas d\'échéancier.</p>') + '</div>' +
+        '<div class="card"><h2>Historique des paiements</h2>' + (historique
+          ? '<div class="tablewrap"><table><thead><tr><th>Date</th><th>Échéance</th><th class="r">Montant</th><th>Moyen</th><th>Référence</th><th>Saisi par</th></tr></thead><tbody>' + historique + '</tbody></table></div>'
+          : '<p class="vide">Aucun paiement enregistré dans l\'historique.</p>') + '</div>';
       document.querySelectorAll('[data-pay]').forEach(function (b) {
+        // Le formulaire s'ouvre sous l'échéance : une seule confirmation
         b.onclick = function () {
-          if (!window.confirm('Confirmer le paiement de l\'échéance ' + b.getAttribute('data-pay') + ' ?')) return;
-          b.disabled = true;
-          api('POST', '/factures/' + encodeURIComponent(f.numero) + '/paiement', { no_echeance: parseInt(b.getAttribute('data-pay'), 10) })
-            .then(function () { toast('Paiement enregistré'); route(); })
-            .catch(function (e) { b.disabled = false; toast(e.message, true); });
+          var ancien = document.getElementById('form-paiement');
+          if (ancien) ancien.remove();
+          var no = b.getAttribute('data-pay');
+          var e = f.echeances.filter(function (x) { return String(x.no_echeance) === no; })[0];
+          var tr = document.createElement('tr');
+          tr.id = 'form-paiement';
+          tr.innerHTML = '<td colspan="6"><form><p class="note">Montant : <b>' + fmt(e.montant) + '</b></p><div class="grid">' +
+            '<div><label for="p_date">Date du paiement</label><input id="p_date" type="date" required value="' + aujourdhui(0) + '" max="' + aujourdhui(0) + '"></div>' +
+            '<div><label for="p_moyen">Moyen</label><select id="p_moyen" required><option value="">Choisir…</option><option>Espèces</option><option>Virement</option><option>Chèque</option><option>Mobile Money</option></select></div>' +
+            '<div><label for="p_ref">Référence (facultatif)</label><input id="p_ref" maxlength="60"></div></div>' +
+            '<div class="actions"><button class="btn ok petit" type="submit">Confirmer le paiement</button> <button class="btn sec petit" type="button" id="p_annuler">Annuler</button></div></form></td>';
+          b.closest('tr').after(tr);
+          document.getElementById('p_annuler').onclick = function () { tr.remove(); };
+          tr.querySelector('form').onsubmit = function (ev) {
+            ev.preventDefault();
+            var ok = ev.target.querySelector('[type="submit"]');
+            ok.disabled = true;
+            api('POST', '/factures/' + encodeURIComponent(f.numero) + '/paiement', {
+              no_echeance: parseInt(no, 10), date_paiement: document.getElementById('p_date').value,
+              moyen: document.getElementById('p_moyen').value, reference: document.getElementById('p_ref').value
+            }).then(function () { toast('Paiement enregistré'); route(); })
+              .catch(function (err) { ok.disabled = false; toast(err.message, true); });
+          };
         };
       });
     }).catch(function (e) { app.innerHTML = '<div class="erreur">' + esc(e.message) + '</div><a class="btn sec" href="#/factures">← Toutes les factures</a>'; });
