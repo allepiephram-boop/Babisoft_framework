@@ -61,7 +61,7 @@ function bienChamps($rec, array $noms) {
     foreach ($noms as $n) {
         $v = $rec->$n->value;
         // MySQL renvoie 0000-00-00 pour une date vide
-        $r[$n] = ($v === '0000-00-00' || $v === '0000-00-00 00:00:00') ? '' : $v;
+        $r[$n] = ($v === null || $v === '0000-00-00' || $v === '0000-00-00 00:00:00') ? '' : $v;
     }
     return $r;
 }

@@ -447,7 +447,7 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
     app.innerHTML =
       '<div class="entete"><h1>Nouveau devis</h1><a class="btn sec" href="#/devis">Annuler</a></div><div id="err"></div>' +
       '<div class="card"><h2>Informations</h2>' + choixClient + '<div class="grid">' +
-      '<div><label for="f_objet">Objet du devis (facultatif)</label><input id="f_objet" maxlength="150" placeholder="Ex. : Installation électrique du bureau" value="' + esc(F.objet) + '"></div>' +
+      '<div><label for="f_objet">Objet du devis (facultatif)</label><input id="f_objet" maxlength="150" placeholder="Ex. : Entretien et maintenance" value="' + esc(F.objet) + '"></div>' +
       '<div><label>Valable jusqu\'au</label><input type="date" id="f_valid" value="' + esc(F.validite) + '"></div>' +
       '<div><label>Mode de paiement</label><select id="f_mode">' + Object.keys(MODES).map(function (k) {
         return '<option value="' + k + '"' + (F.mode === k ? ' selected' : '') + '>' + esc(MODES[k]) + '</option>';

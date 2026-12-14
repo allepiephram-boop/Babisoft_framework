@@ -321,10 +321,10 @@
 
                 if(!isset(Table::$_records[$this->_id][$stringKey])){
                     if(IsNullOrEmptyString($this->created_at->value))
-                        $this->Validate("created_at",date('Y-m-d H:m:s'));
+                        $this->Validate("created_at",date('Y-m-d H:i:s'));
 
                     //if(IsNullOrEmptyString($this->modified_at->value))
-                        $this->Validate("modified_at",date('Y-m-d H:m:s'));
+                        $this->Validate("modified_at",date('Y-m-d H:i:s'));
 
                     if(IsNullOrEmptyString($this->Id_slug->value))
                         $this->Validate("Id_slug",value: $slug);
@@ -371,7 +371,7 @@
                         $this->onModify();
                     }
 
-                    $this->Validate("modified_at", date('Y-m-d H:m:s'));
+                    $this->Validate("modified_at", date('Y-m-d H:i:s'));
                     if(IsNullOrEmptyString($this->Id_slug->value))
                         $this->Validate("Id_slug",value: $slug);
                     
@@ -554,6 +554,27 @@
             return 'ALTER TABLE `'.$this->_name.'` '.implode(', ', $columns).';'."\n";
         }
 
+        // Valeur SQL d'un champ. Le mode SQL strict refuse '' dans une date ou un nombre :
+        // une date vide devient NULL, un nombre vide devient 0 (ce que faisait MySQL sans mode strict).
+        private function sqlValeur($field){
+            $v = $field->_value;
+            $type = strtoupper(ltrim((string) $field->_type));
+            $estDate = strpos($type, 'DATE') === 0 || strpos($type, 'TIME') === 0;
+            // Les anciennes lignes portent une date « 0000-00-00 », refusée par le mode strict
+            if ($estDate && is_string($v) && strpos($v, '0000-00-00') === 0) {
+                return 'NULL';
+            }
+            if ($v === null || $v === '' || $v === false) {
+                if ($estDate) {
+                    return 'NULL';
+                }
+                if (strpos($type, 'INT') === 0 || strpos($type, 'DECIMAL') === 0 || strpos($type, 'BOOLEAN') === 0) {
+                    return '0';
+                }
+            }
+            return '"'.$v.'"';
+        }
+
         public function MySQL_InsertQuery(){
             $query = 'INSERT INTO `'.$this->_name.'`( ';
             foreach ($this->_fields as $field) {
@@ -563,7 +584,7 @@
             $query .=') VALUES ( ';
             foreach ($this->_fields as $field) {
                 if($this->checkTableRelation($field, $field->_value))
-                    $query .= '"'.$field->_value.'",';
+                    $query .= $this->sqlValeur($field).',';
             }
             $query = substr($query, 0,strlen($query)-1). '
             )';
@@ -572,13 +593,13 @@
         }
 
         public function MySQL_SelectQuery($details=""){
-            $query = 'SELECT * FROM `'.$this->_name.'` WHERE (`deleted_at` = "0000-00-00 00:00:00" OR `deleted_at` = null) '.$this->_filter.' ORDER BY '.$this->_current_keys.'`Id_Incr` ASC '.$details;
+            $query = 'SELECT * FROM `'.$this->_name.'` WHERE (`deleted_at` IS NULL OR `deleted_at` = "0000-00-00 00:00:00") '.$this->_filter.' ORDER BY '.$this->_current_keys.'`Id_Incr` ASC '.$details;
 
             return $query;
         }
 
         public function MySQL_DeleteQuery(){
-            //$query = 'UPDATE `'.$this->_name.'` SET `deleted_at` = "'.date('Y-m-d H:m:s').'" WHERE ';
+            //$query = 'UPDATE `'.$this->_name.'` SET `deleted_at` = "'.date('Y-m-d H:i:s').'" WHERE ';
             $query = 'DELETE FROM `'.$this->_name.'` WHERE ';
             foreach ($this->_keys as $key) {
                 $query .= $key->_name.'="'.$key->_value.'" AND ';
@@ -595,7 +616,7 @@
                     //if($field->_value != null) {
                         //if($field->_value != '') {
                         if($this->checkTableRelation($field, $field->_value))
-                            $query .= $field->_name . '="' . $field->_value . '",';
+                            $query .= $field->_name . '=' . $this->sqlValeur($field) . ',';
                         //}
                     //}
                 }
@@ -694,10 +715,10 @@
 
                 if(!isset(Table::$_records[$this->_id][$stringKey])){
                     if(IsNullOrEmptyString($this->created_at->value))
-                        $this->Validate("created_at",date('Y-m-d H:m:s'));
+                        $this->Validate("created_at",date('Y-m-d H:i:s'));
 
                     //if(IsNullOrEmptyString($this->modified_at->value))
-                        $this->Validate("modified_at",date('Y-m-d H:m:s'));
+                        $this->Validate("modified_at",date('Y-m-d H:i:s'));
 
                     if(IsNullOrEmptyString($this->Id_slug->value))
                         $this->Validate("Id_slug",$slug);
@@ -724,10 +745,10 @@
 
                 if(!isset(Table::$_records[$rec->_id][$stringKey])){
                     if(IsNullOrEmptyString($rec->created_at->value))
-                        $rec->Validate("created_at",date('Y-m-d H:m:s'));
+                        $rec->Validate("created_at",date('Y-m-d H:i:s'));
 
                     //if(IsNullOrEmptyString($rec->modified_at->value))
-                        $rec->Validate("modified_at",date('Y-m-d H:m:s'));
+                        $rec->Validate("modified_at",date('Y-m-d H:i:s'));
 
                     if(IsNullOrEmptyString($rec->Id_slug->value))
                         $rec->Validate("Id_slug",$slug);

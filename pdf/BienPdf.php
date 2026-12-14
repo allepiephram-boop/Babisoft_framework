@@ -205,7 +205,7 @@ class BienPdf extends FPDF
         $this->SetXY($xt, 12);
         $this->SetFont('Helvetica', 'B', 13);
         $this->couleurTexte(self::MARINE);
-        $this->Cell(100, 6, $e['nom'] ?? 'BIEN', 0, 2);
+
         $this->SetFont('Helvetica', '', 8);
         $this->couleurTexte(self::GRIS);
         $adresse = trim(($e['adresse'] ?? '') . ((($e['adresse'] ?? '') !== '' && ($e['ville'] ?? '') !== '') ? ', ' : '') . ($e['ville'] ?? ''));
@@ -246,7 +246,7 @@ class BienPdf extends FPDF
         $this->SetFont('Helvetica', '', 7.5);
         $this->couleurTexte(self::GRIS);
         $nom = $this->ent['nom'] ?? 'BIEN';
-        $this->Cell(180, 3.8, $nom . '  ·  Forme juridique : ' . $this->val('forme') . '  ·  Capital : ' . $this->val('capital') . ' FCFA', 0, 2, 'C');
+        $this->Cell(180, 3.8, 'Forme juridique : ' . $this->val('forme') . '  ·  Capital : ' . $this->val('capital') . ' FCFA', 0, 2, 'C');
         $this->Cell(180, 3.8, 'RCCM : ' . $this->val('rccm') . '  ·  N° compte contribuable : ' . $this->val('ncc') . '  ·  Centre des impôts : ' . $this->val('centre_impot'), 0, 2, 'C');
         $this->Cell(180, 3.8, $this->val('adresse') . ', ' . ($this->ent['ville'] ?? '') . '  ·  ' . ($this->ent['site'] ?? ''), 0, 2, 'C');
         $this->Cell(180, 3.8, 'Page ' . $this->PageNo() . ' / {nb}', 0, 0, 'C');
