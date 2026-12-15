@@ -20,6 +20,17 @@ nav { display: flex; flex-wrap: wrap; gap: 4px; }
 nav a { color: #cfd6ee; text-decoration: none; padding: 7px 13px; border-radius: 6px; }
 nav a:hover { background: rgba(255,255,255,.1); }
 nav a.actif { background: var(--bleu); color: #fff; }
+[hidden] { display: none !important; }
+#compte { position: relative; margin-left: auto; }
+.avatar { display: flex; align-items: center; gap: 10px; background: transparent; border: 0; color: #fff; font: inherit; cursor: pointer; padding: 3px 4px 3px 12px; border-radius: 24px; min-height: 44px; }
+.avatar:hover, .avatar[aria-expanded="true"] { background: rgba(255,255,255,.1); }
+.avatar:focus-visible { outline: 2px solid var(--jaune); outline-offset: 2px; }
+.avatar .nom { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.avatar .pastille { width: 36px; height: 36px; border-radius: 50%; background: var(--bleu); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; border: 2px solid rgba(255,255,255,.4); flex: none; }
+.carte-compte { position: absolute; right: 0; top: calc(100% + 8px); z-index: 50; width: 250px; max-width: calc(100vw - 24px); background: #fff; color: var(--marine); border: 1px solid var(--bord); border-radius: 10px; padding: 14px; box-shadow: 0 8px 24px rgba(20,25,55,.22); }
+.carte-compte b { display: block; overflow-wrap: anywhere; }
+.carte-compte small { display: block; color: var(--gris); margin: 2px 0 12px; overflow-wrap: anywhere; }
+.carte-compte .btn { width: 100%; min-height: 44px; }
 main { max-width: 1060px; margin: 20px auto; padding: 0 16px 40px; }
 h1 { font-size: 22px; margin: 0 0 14px; }
 h2 { font-size: 16px; margin: 0 0 10px; color: var(--marine); }
@@ -78,6 +89,13 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
 #toast div { background: var(--marine); color: #fff; padding: 10px 14px; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.2); max-width: 340px; }
 #toast div.err { background: var(--alerte); }
 @media (max-width: 640px) {
+  .top { padding: 8px 12px 6px; gap: 2px 8px; }
+  .brand { font-size: 18px; order: 1; }
+  #compte { order: 2; }
+  .avatar { padding: 0; }
+  .avatar .nom { display: none; }
+  nav { order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  nav a { white-space: nowrap; padding: 9px 14px; }
   .ligne, .ligne.etape { grid-template-columns: 1fr 1fr; }
   .ligne > :first-child { grid-column: 1 / -1; }
   th, td { padding: 6px 7px; }
@@ -93,7 +111,15 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
       <a href="#/factures" data-vue="factures">Factures</a>
        <a href="#/clients" data-vue="clients">Clients</a>
   </nav>
-  <div id="compte" hidden style="margin-left:auto"><span id="compte-nom"></span> <button class="btn sec petit" id="deconnexion">Se déconnecter</button></div>
+  <div id="compte" hidden>
+    <button type="button" class="avatar" id="avatar" aria-haspopup="true" aria-expanded="false" aria-controls="carte-compte" aria-label="Mon compte">
+      <span class="nom" id="compte-nom"></span><span class="pastille" id="compte-init"></span>
+    </button>
+    <div class="carte-compte" id="carte-compte" hidden>
+      <b id="carte-nom"></b><small id="carte-email"></small>
+      <button type="button" class="btn sec" id="deconnexion">Se déconnecter</button>
+    </div>
+  </div>
 </header>
 <main id="app"><p class="vide">Chargement…</p></main>
 <div id="toast"></div>
@@ -222,7 +248,12 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
     SESSION = s;
     document.getElementById('menu').hidden = false;
     document.getElementById('compte').hidden = false;
-    document.getElementById('compte-nom').textContent = s.nom || s.email;
+    var nom = s.nom || s.email || '';
+    var mots = nom.replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean);
+    document.getElementById('compte-nom').textContent = nom;
+    document.getElementById('compte-init').textContent = ((mots[0] || '?').charAt(0) + (mots.length > 1 ? mots[1].charAt(0) : '')).toUpperCase();
+    document.getElementById('carte-nom').textContent = nom;
+    document.getElementById('carte-email').textContent = s.email || '';
     route();
   }
   function afficherConnexion() {
@@ -230,6 +261,7 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
     S = { clients: [], devis: [], factures: [] };
     document.getElementById('menu').hidden = true;
     document.getElementById('compte').hidden = true;
+    fermerCarte();
     app.innerHTML = '<form class="card" id="connexion" style="max-width:360px;margin:40px auto"><h2>Connexion</h2>' +
       '<p><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required></p>' +
       '<p><label for="mdp">Mot de passe</label><input id="mdp" type="password" autocomplete="current-password" required></p>' +
@@ -241,7 +273,25 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
         .catch(function (e) { toast(e.message, true); });
     };
   }
+  // Carte du compte : s'ouvre sur l'icône, se ferme en touchant ailleurs ou avec Échap
+  function fermerCarte() {
+    document.getElementById('carte-compte').hidden = true;
+    document.getElementById('avatar').setAttribute('aria-expanded', 'false');
+  }
+  document.getElementById('avatar').onclick = function (ev) {
+    ev.stopPropagation();
+    var carte = document.getElementById('carte-compte');
+    carte.hidden = !carte.hidden;
+    this.setAttribute('aria-expanded', String(!carte.hidden));
+  };
+  document.addEventListener('click', function (ev) {
+    if (!document.getElementById('compte').contains(ev.target)) fermerCarte();
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') { fermerCarte(); document.getElementById('avatar').focus(); }
+  });
   document.getElementById('deconnexion').onclick = function () {
+    fermerCarte();
     api('POST', '/deconnexion').then(afficherConnexion).catch(function (e) { toast(e.message, true); });
   };
 
@@ -447,7 +497,7 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
     app.innerHTML =
       '<div class="entete"><h1>Nouveau devis</h1><a class="btn sec" href="#/devis">Annuler</a></div><div id="err"></div>' +
       '<div class="card"><h2>Informations</h2>' + choixClient + '<div class="grid">' +
-      '<div><label for="f_objet">Objet du devis (facultatif)</label><input id="f_objet" maxlength="150" placeholder="Ex. : Entretien et maintenance" value="' + esc(F.objet) + '"></div>' +
+      '<div><label for="f_objet">Objet du devis (facultatif)</label><input id="f_objet" maxlength="150" placeholder="Ex. : Installation électrique du bureau" value="' + esc(F.objet) + '"></div>' +
       '<div><label>Valable jusqu\'au</label><input type="date" id="f_valid" value="' + esc(F.validite) + '"></div>' +
       '<div><label>Mode de paiement</label><select id="f_mode">' + Object.keys(MODES).map(function (k) {
         return '<option value="' + k + '"' + (F.mode === k ? ' selected' : '') + '>' + esc(MODES[k]) + '</option>';
