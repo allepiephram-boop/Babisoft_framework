@@ -1,0 +1,16 @@
+{
+  "name": "Devis-Facture – BIEN",
+  "short_name": "Devis-Facture",
+  "description": "Gestion des devis et des factures de BIEN",
+  "lang": "fr",
+  "start_url": "./bien.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f6fb",
+  "theme_color": "#2a2e50",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

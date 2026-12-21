@@ -39,11 +39,11 @@ RedirectMatch 403 (?i)/(docs|bin|App)(/|$)
 </IfModule>
 
 # HTTP → HTTPS (dynamique — fonctionne sur tout domaine, ignoré en local)
-RewriteCond %{HTTPS} off
-RewriteCond %{HTTP:X-Forwarded-SSL} !on
-RewriteCond %{HTTP_HOST} !^localhost [NC]
-RewriteCond %{HTTP_HOST} !^127\.0\.0\.1
-RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+#RewriteCond %{HTTPS} off
+#RewriteCond %{HTTP:X-Forwarded-SSL} !on
+#RewriteCond %{HTTP_HOST} !^localhost [NC]
+#RewriteCond %{HTTP_HOST} !^127\.0\.0\.1
+#RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 
 # Rediriger tout vers index.php (sauf fichiers/dossiers existants)
 RewriteCond %{REQUEST_FILENAME} !-f

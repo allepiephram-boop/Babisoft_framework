@@ -3,6 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2a2e50">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Devis-Facture">
 <title>– Devis et factures</title>
 <style>
 :root {
@@ -71,6 +78,8 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
 .case-option { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--marine); }
 .case-option input { width: auto; }
 .ligne.etape { grid-template-columns: minmax(0, 3fr) 90px 150px 40px; }
+.ligne .champ { display: contents; margin: 0; font-size: inherit; color: inherit; }
+.ligne .champ .lbl, .ligne .retirer { display: none; }
 .ligne .montant { text-align: right; font-variant-numeric: tabular-nums; }
 .badge { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 12px; font-weight: 700; background: #e8edf7; color: var(--marine); }
 .badge.ouvert { background: #e8edf7; } .badge.valide { background: #dcecff; color: #1558a6; }
@@ -98,6 +107,16 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
   nav a { white-space: nowrap; padding: 9px 14px; }
   .ligne, .ligne.etape { grid-template-columns: 1fr 1fr; }
   .ligne > :first-child { grid-column: 1 / -1; }
+  /* Une prestation ou une étape devient une petite carte : champs titrés, total et bouton en bas */
+  .entete-colonnes { display: none; }
+  .ligne-prestation, .ligne.etape { background: #f7f9fd; border: 1px solid var(--bord); border-radius: 8px; padding: 10px; gap: 10px; margin-bottom: 10px; }
+  .ligne .champ { display: block; }
+  .ligne .champ .lbl { display: block; font-size: 12px; color: var(--gris); margin-bottom: 3px; }
+  .ligne .retirer { display: inline; }
+  .ligne-prestation .montant { text-align: left; font-weight: 700; }
+  .ligne-prestation .montant::before { content: 'Total : '; font-weight: 400; color: var(--gris); }
+  .ligne-prestation > .btn, .ligne.etape > .btn { justify-self: end; }
+  .ligne.etape > .btn { grid-column: 1 / -1; }
   th, td { padding: 6px 7px; }
 }
 </style>
@@ -467,15 +486,15 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
       var options = suggestions.map(function (s) { return '<option value="' + esc(s) + '"></option>'; }).join('');
       var lignes = c.lignes.map(function (l, li) {
         var tot = Math.round((parseFloat(l.q) || 0) * (parseFloat(l.prix) || 0));
-        return '<div class="ligne ligne-prestation"><input maxlength="150" list="services-' + ci + '" placeholder="Sous-catégorie / prestation" value="' + esc(l.designation) + '" data-g="' + ci + '" data-l="' + li + '" data-k="designation">' +
-          '<input type="number" min="0.01" step="0.01" value="' + esc(l.q) + '" data-g="' + ci + '" data-l="' + li + '" data-k="q" aria-label="Quantité">' +
-          '<input type="number" min="1" step="1" placeholder="Prix unitaire" value="' + esc(l.prix) + '" data-g="' + ci + '" data-l="' + li + '" data-k="prix" aria-label="Prix unitaire">' +
+        return '<div class="ligne ligne-prestation"><label class="champ"><span class="lbl">Sous-catégorie / prestation</span><input maxlength="150" list="services-' + ci + '" placeholder="Sous-catégorie / prestation" value="' + esc(l.designation) + '" data-g="' + ci + '" data-l="' + li + '" data-k="designation"></label>' +
+          '<label class="champ"><span class="lbl">Quantité</span><input type="number" min="0.01" step="0.01" value="' + esc(l.q) + '" data-g="' + ci + '" data-l="' + li + '" data-k="q" aria-label="Quantité"></label>' +
+          '<label class="champ"><span class="lbl">Prix unitaire (FCFA)</span><input type="number" min="1" step="1" placeholder="Prix unitaire" value="' + esc(l.prix) + '" data-g="' + ci + '" data-l="' + li + '" data-k="prix" aria-label="Prix unitaire"></label>' +
           '<div class="montant" data-tot="' + ci + '-' + li + '">' + (l.prix ? nb(tot) : '—') + '</div>' +
-          '<button class="btn sec petit" data-del="' + ci + '-' + li + '" title="Retirer la ligne">✕</button></div>';
+          '<button class="btn sec petit" data-del="' + ci + '-' + li + '" title="Retirer la ligne">✕<span class="retirer"> Retirer</span></button></div>';
       }).join('');
-      return '<section class="groupe-devis"><div class="entete-categorie"><input maxlength="100" list="categoriesDevis" placeholder="Catégorie (ex. Construction)" value="' + esc(c.nom) + '" data-categorie="' + ci + '">' +
+      return '<section class="groupe-devis"><div class="entete-categorie"><input maxlength="100" list="categoriesDevis" placeholder="' + (window.matchMedia('(max-width: 640px)').matches ? 'Catégorie' : 'Catégorie (ex. Construction)') + '" value="' + esc(c.nom) + '" data-categorie="' + ci + '">' +
         '<button class="btn sec petit" data-delcat="' + ci + '" title="Retirer la catégorie">✕</button></div><datalist id="services-' + ci + '">' + options + '</datalist>' +
-        '<div class="ligne note" style="margin-bottom:4px"><span>Sous-catégorie / prestation</span><span>Quantité</span><span class="montant">Prix unitaire</span><span class="montant">Total</span><span></span></div>' +
+        '<div class="ligne note entete-colonnes" style="margin-bottom:4px"><span>Sous-catégorie / prestation</span><span>Quantité</span><span class="montant">Prix unitaire</span><span class="montant">Total</span><span></span></div>' +
         lignes + '<div class="actions"><button class="btn sec petit" data-addligne="' + ci + '">+ Ajouter une prestation</button></div></section>';
     }).join('');
     var t = totauxF(), ech = '';
@@ -487,10 +506,10 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
         '<p class="note" id="aperAvance">' + avanceTexte(t.ttc) + '</p>';
     } else {
       ech = F.etapes.map(function (e, i) {
-        return '<div class="ligne etape"><input placeholder="Libellé (ex. Gros œuvre)" value="' + esc(e.libelle) + '" data-e="' + i + '" data-k="libelle">' +
-          '<input type="number" min="1" max="99" step="1" value="' + esc(e.pct) + '" data-e="' + i + '" data-k="pct" aria-label="Pourcentage">' +
-          '<input type="date" value="' + esc(e.date) + '" data-e="' + i + '" data-k="date" aria-label="Date prévue (facultatif)">' +
-          '<button class="btn sec petit" data-dele="' + i + '" title="Retirer l\'étape">✕</button></div>';
+        return '<div class="ligne etape"><label class="champ"><span class="lbl">Libellé de l\'étape</span><input placeholder="Libellé (ex. Gros œuvre)" value="' + esc(e.libelle) + '" data-e="' + i + '" data-k="libelle"></label>' +
+          '<label class="champ"><span class="lbl">Pourcentage (%)</span><input type="number" min="1" max="99" step="1" value="' + esc(e.pct) + '" data-e="' + i + '" data-k="pct" aria-label="Pourcentage"></label>' +
+          '<label class="champ"><span class="lbl">Date prévue (facultatif)</span><input type="date" value="' + esc(e.date) + '" data-e="' + i + '" data-k="date" aria-label="Date prévue (facultatif)"></label>' +
+          '<button class="btn sec petit" data-dele="' + i + '" title="Retirer l\'étape">✕<span class="retirer"> Retirer</span></button></div>';
       }).join('') + '<div class="actions"><button class="btn sec petit" id="addEtape">+ Ajouter une étape</button></div>' +
         '<p class="note">Pourcentage total : <span class="somme" id="sommeEtapes"></span> (doit faire 100 %)</p>';
     }
@@ -596,7 +615,17 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
       };
     });
     document.querySelectorAll('[data-categorie]').forEach(function (el) {
-      el.onchange = function () { F.categories[+el.getAttribute('data-categorie')].nom = el.value; formDevis(); };
+      el.onchange = function () {
+        // Met à jour seulement les suggestions : redessiner le formulaire faisait perdre le curseur au champ suivant
+        var ci = +el.getAttribute('data-categorie');
+        F.categories[ci].nom = el.value;
+        var liste = document.getElementById('services-' + ci);
+        if (liste) {
+          liste.innerHTML = (servicesParCategorie[categorieTrouvee(el.value)] || []).map(function (sv) {
+            return '<option value="' + esc(sv) + '"></option>';
+          }).join('');
+        }
+      };
       el.oninput = function () { F.categories[+el.getAttribute('data-categorie')].nom = el.value; };
     });
     document.querySelectorAll('[data-delcat]').forEach(function (b) {
@@ -817,6 +846,9 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
       });
     }).catch(function (e) { app.innerHTML = '<div class="erreur">' + esc(e.message) + '</div><a class="btn sec" href="#/factures">← Toutes les factures</a>'; });
   }
+
+  // Installation sur l'écran d'accueil : le navigateur ne l'active qu'en HTTPS (ou sur localhost)
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 
   api('GET', '/session').then(ouvrirSession).catch(function (e) {
     app.innerHTML = '<div class="erreur">Impossible de joindre l\'API. ' + esc(e.message) + '</div>';
