@@ -79,6 +79,27 @@ function controleSaisie($donnees) {
     }
 }
 
+// Libellé automatique du total d'une catégorie selon sa nature et le nombre de catégories
+function libelleTotalAuto($type, $nbSections) {
+    $noms = ['MO' => 'main d’œuvre', 'FOURNITURE' => 'fourniture', 'AUTRE' => 'autres prestations'];
+    return ($nbSections > 1 ? 'Sous total ' : 'Total ') . ($noms[$type] ?? $noms['MO']);
+}
+
+// Texte facultatif court : renvoie la chaîne nettoyée ou refuse la saisie
+function texteCourt($valeur, $max, $nom) {
+    if ($valeur === null || $valeur === '') {
+        return '';
+    }
+    if (!is_string($valeur) || preg_match('/[\x00-\x1F]/', $valeur)) {
+        ErrorCode(400, "$nom contient des caractères non autorisés");
+    }
+    $valeur = trim($valeur);
+    if (mb_strlen($valeur) > $max) {
+        ErrorCode(400, "$nom ne doit pas dépasser $max caractères");
+    }
+    return $valeur;
+}
+
 // Un code : lettres, chiffres, tiret et souligné, 20 max
 function codeValide($c) {
     return is_string($c) && preg_match('/^[A-Za-z0-9_-]{1,20}$/', $c) === 1;
@@ -356,6 +377,7 @@ App::route('GET', '/devis/{numero}', function ($numero) {
         'remise_pourcentage', 'montant_remise']);
     $res['taux_tva'] = tauxTvaDocument($devis);
     $res['objet'] = champOptionnel($devis, 'objet');
+    $res['recap_detail'] = (int) $devis->recap_detail->value;
 
     $res['lignes'] = [];
     $l = new LigneDevis();
@@ -364,7 +386,8 @@ App::route('GET', '/devis/{numero}', function ($numero) {
     if ($rows) {
         foreach ($rows as $r) {
             $res['lignes'][] = bienChamps($r, ['no_ligne', 'code_produit', 'categorie', 'designation',
-                'quantite', 'prix_unitaire', 'total_ligne']);
+                'quantite', 'prix_unitaire', 'total_ligne', 'section_no', 'section_type', 'section_titre', 'section_libelle',
+                'section_note', 'section_continue', 'bloc_no', 'unite', 'type_ligne']);
         }
     }
 
@@ -433,58 +456,146 @@ App::route('POST', '/devis', function () {
     }
 
     //  Calcul des lignes et des totaux
+    //  Structure : catégories (titre facultatif) > désignations > prestations.
+    //  Une ligne peut être une prestation (prix facultatif), un sous-titre, ou le montant « pour l'ensemble » (ens)
+    //  d'une désignation, qui couvre les prestations sans prix.
     $lignesCalculees = [];
     $sousTotalHt = 0;
     $i = 0;
+    $sections = [];
+    $blocsVus = [];
+    $numerosSections = [];
+    foreach ($lignes as $l) {
+        $numerosSections[(int) (is_array($l) ? ($l['section_no'] ?? 1) : 1)] = true;
+    }
+    $nbSections = count($numerosSections);
     foreach ($lignes as $l) {
         $i++;
         if (!is_array($l)) {
             ErrorCode(400, "Ligne $i invalide");
         }
-        if (!is_numeric($l['quantite'] ?? null) || (float) $l['quantite'] <= 0) {
-            ErrorCode(400, "Ligne $i : la quantité doit être un nombre supérieur à 0");
+        $type = $l['type_ligne'] ?? 'LIGNE';
+        if (!in_array($type, ['LIGNE', 'TITRE', 'ENS'], true)) {
+            ErrorCode(400, "Ligne $i : type de ligne invalide");
         }
-        $quantite = (float) $l['quantite'];
-        $codeProduit = $l['code_produit'] ?? '';
-        if ($codeProduit !== '') {
-            if (!codeValide($codeProduit)) {
-                ErrorCode(400, "Ligne $i : code_produit invalide");
+        $sectionNo = (int) ($l['section_no'] ?? 1);
+        if ($sectionNo < 1 || $sectionNo > 50) {
+            ErrorCode(400, "Ligne $i : numéro de catégorie invalide");
+        }
+        if (!isset($sections[$sectionNo])) {   // les valeurs de la catégorie sont celles de sa première ligne
+            $libelle = texteCourt($l['section_libelle'] ?? '', 60, "Ligne $i : le libellé du total");
+            $typeSection = $l['section_type'] ?? 'MO';
+            if ($typeSection === '') {
+                $typeSection = 'MO';
             }
-            $produit = new Produit();
-            if (!$produit->get($codeProduit)) {
-                ErrorCode(404, "Ligne $i : produit '$codeProduit' introuvable");
+            if (!in_array($typeSection, ['MO', 'FOURNITURE', 'AUTRE'], true)) {
+                ErrorCode(400, "Ligne $i : nature de catégorie invalide (MO, FOURNITURE ou AUTRE)");
             }
-            $designation = (string) $produit->designation->value;
-            $prix = (int) $produit->prix_unitaire->value;
-        } else {
-            $designation = $l['designation'] ?? '';
+            $sections[$sectionNo] = [
+                'type'     => $typeSection,
+                'titre'    => texteCourt($l['section_titre'] ?? '', 100, "Ligne $i : le titre de la catégorie"),
+                'libelle'  => $libelle !== '' ? $libelle : libelleTotalAuto($typeSection, $nbSections),
+                'note'     => texteCourt($l['section_note'] ?? '', 250, "Ligne $i : la note de la catégorie"),
+                'continue' => empty($l['section_continue']) ? 0 : 1,
+            ];
+        }
+        $categorie = texteCourt($l['categorie'] ?? '', 100, "Ligne $i : le titre de la désignation");
+        if (isset($l['bloc_no']) && (int) $l['bloc_no'] > 0) {
+            $blocNo = (int) $l['bloc_no'];
+            if ($blocNo > 500) {
+                ErrorCode(400, "Ligne $i : numéro de désignation invalide");
+            }
+        } else {   // ancien format : une désignation par titre
+            $cle = $sectionNo . '|' . $categorie;
+            if (!isset($blocsVus[$cle])) {
+                $blocsVus[$cle] = count($blocsVus) + 1;
+            }
+            $blocNo = $blocsVus[$cle];
+        }
+        $unite = texteCourt($l['unite'] ?? '', 10, "Ligne $i : l'unité");
+        $codeProduit = '';
+        $quantite = 0;
+        $prix = 0;
+
+        if ($type === 'TITRE') {
+            $designation = texteCourt($l['designation'] ?? '', 150, "Ligne $i : le sous-titre");
+            if ($designation === '') {
+                ErrorCode(400, "Ligne $i : le sous-titre est vide");
+            }
+            $unite = '';
+        } elseif ($type === 'ENS') {
             $prixSaisi = $l['prix_unitaire'] ?? null;
-            if (!is_string($designation) || trim($designation) === '' || mb_strlen($designation) > 150) {
-                ErrorCode(400, "Ligne $i : la désignation est obligatoire (150 caractères au plus)");
-            }
             if (!is_numeric($prixSaisi) || (float) $prixSaisi <= 0 || (float) $prixSaisi !== (float) (int) $prixSaisi) {
-                ErrorCode(400, "Ligne $i : le prix unitaire doit être un entier supérieur à 0");
+                ErrorCode(400, "Ligne $i : le montant pour l'ensemble doit être un entier supérieur à 0");
             }
-            $designation = trim($designation);
+            $designation = 'Ensemble';
+            $quantite = 1;
             $prix = (int) $prixSaisi;
-        }
-        $categorie = $l['categorie'] ?? '';
-        if (!is_string($categorie) || mb_strlen(trim($categorie)) > 100) {
-            ErrorCode(400, "Ligne $i : la catégorie doit contenir au plus 100 caractères");
+            $unite = 'ens';
+        } else {
+            $codeProduit = $l['code_produit'] ?? '';
+            if ($codeProduit !== '') {
+                if (!is_numeric($l['quantite'] ?? null) || (float) $l['quantite'] <= 0) {
+                    ErrorCode(400, "Ligne $i : la quantité doit être un nombre supérieur à 0");
+                }
+                if (!codeValide($codeProduit)) {
+                    ErrorCode(400, "Ligne $i : code_produit invalide");
+                }
+                $produit = new Produit();
+                if (!$produit->get($codeProduit)) {
+                    ErrorCode(404, "Ligne $i : produit '$codeProduit' introuvable");
+                }
+                $designation = (string) $produit->designation->value;
+                $prix = (int) $produit->prix_unitaire->value;
+                $quantite = (float) $l['quantite'];
+            } else {
+                $designation = $l['designation'] ?? '';
+                if (!is_string($designation) || trim($designation) === '' || mb_strlen($designation) > 150) {
+                    ErrorCode(400, "Ligne $i : la désignation est obligatoire (150 caractères au plus)");
+                }
+                $designation = trim($designation);
+                $prixSaisi = $l['prix_unitaire'] ?? null;
+                $quantiteSaisie = $l['quantite'] ?? null;
+                if ($prixSaisi === null || $prixSaisi === '') {   // prestation sans prix : comptée dans le montant « pour l'ensemble »
+                    $quantite = (is_numeric($quantiteSaisie) && (float) $quantiteSaisie > 0) ? (float) $quantiteSaisie : 0;
+                } else {
+                    if (!is_numeric($prixSaisi) || (float) $prixSaisi <= 0 || (float) $prixSaisi !== (float) (int) $prixSaisi) {
+                        ErrorCode(400, "Ligne $i : le prix unitaire doit être un entier supérieur à 0 (ou laissé vide)");
+                    }
+                    if (!is_numeric($quantiteSaisie) || (float) $quantiteSaisie <= 0) {
+                        ErrorCode(400, "Ligne $i : la quantité doit être un nombre supérieur à 0");
+                    }
+                    $quantite = (float) $quantiteSaisie;
+                    $prix = (int) $prixSaisi;
+                }
+            }
         }
         $totalLigne = (int) round($quantite * $prix);
         $sousTotalHt += $totalLigne;
 
         $lignesCalculees[] = [
-            'no_ligne'      => $i,
-            'code_produit'  => $codeProduit,
-            'categorie'     => trim($categorie),
-            'designation'   => $designation,
-            'quantite'      => $quantite,
-            'prix_unitaire' => $prix,
-            'total_ligne'   => $totalLigne,
+            'no_ligne'        => $i,
+            'code_produit'    => $codeProduit,
+            'categorie'       => $categorie,
+            'designation'     => $designation,
+            'quantite'        => $quantite,
+            'prix_unitaire'   => $prix,
+            'total_ligne'     => $totalLigne,
+            'section_no'      => $sectionNo,
+            'section_type'    => $sections[$sectionNo]['type'],
+            'section_titre'   => $sections[$sectionNo]['titre'],
+            'section_libelle' => $sections[$sectionNo]['libelle'],
+            'section_note'    => $sections[$sectionNo]['note'],
+            'section_continue' => $sections[$sectionNo]['continue'],
+            'bloc_no'         => $blocNo,
+            'unite'           => $unite,
+            'type_ligne'      => $type,
         ];
     }
+    if ($sousTotalHt <= 0) {
+        ErrorCode(400, "Saisissez au moins un prix : celui d'une prestation ou un montant pour l'ensemble d'une désignation");
+    }
+    $recapDetail = empty($data['recap_detail']) ? 0 : 1;
     $tauxTva = $data['taux_tva'] ?? TAUX_TVA;
     if (!is_numeric($tauxTva) || (float) $tauxTva !== (float) (int) $tauxTva
         || !in_array((int) $tauxTva, [0, TAUX_TVA], true)) {
@@ -563,6 +674,7 @@ App::route('POST', '/devis', function () {
         $devis->Validate('statut',        'Ouvert');
         $devis->Validate('mode_paiement', $mode);
         $devis->Validate('objet',         $objet);
+        $devis->Validate('recap_detail',  (string) $recapDetail);
         $devis->Validate('total_ht',      (string) $totalHt);
         $devis->Validate('montant_tva',   (string) $tva);
         $devis->Validate('total_ttc',     (string) $ttc);
@@ -581,6 +693,9 @@ App::route('POST', '/devis', function () {
             $ligne->Validate('quantite',      (string) $lc['quantite']);
             $ligne->Validate('prix_unitaire', (string) $lc['prix_unitaire']);
             $ligne->Validate('total_ligne',   (string) $lc['total_ligne']);
+            foreach (['section_no', 'section_type', 'section_titre', 'section_libelle', 'section_note', 'section_continue', 'bloc_no', 'unite', 'type_ligne'] as $champ) {
+                $ligne->Validate($champ, (string) $lc[$champ]);
+            }
             $ligne->Insert();
         }
 
@@ -688,6 +803,7 @@ App::route('GET', '/factures/{numero}', function ($numero) {
         'remise_pourcentage', 'montant_remise']);
     $res['taux_tva'] = tauxTvaDocument($facture);
     $res['statut'] = statutAffiche($res['statut'], $res['date_echeance']);
+    $res['recap_detail'] = (int) $facture->recap_detail->value;
 
     $res['lignes'] = [];
     $l = new LigneFacture();
@@ -696,7 +812,8 @@ App::route('GET', '/factures/{numero}', function ($numero) {
     if ($rows) {
         foreach ($rows as $r) {
             $res['lignes'][] = bienChamps($r, ['no_ligne', 'code_produit', 'categorie', 'designation',
-                'quantite', 'prix_unitaire', 'total_ligne']);
+                'quantite', 'prix_unitaire', 'total_ligne', 'section_no', 'section_type', 'section_titre', 'section_libelle',
+                'section_note', 'section_continue', 'bloc_no', 'unite', 'type_ligne']);
         }
     }
 
@@ -790,6 +907,7 @@ App::route('POST', '/devis/{numero}/facture', function ($numero) {
         $facture->Validate('taux_tva',      (string) tauxTvaDocument($devis));
         $facture->Validate('remise_pourcentage', (string) ((int) $devis->remise_pourcentage->value));
         $facture->Validate('montant_remise', (string) ((int) $devis->montant_remise->value));
+        $facture->Validate('recap_detail',  (string) ((int) $devis->recap_detail->value));
         $facture->Insert();
 
         $noLigne = 0;
@@ -804,6 +922,9 @@ App::route('POST', '/devis/{numero}/facture', function ($numero) {
             $ligne->Validate('quantite',       (string) $src->quantite->value);
             $ligne->Validate('prix_unitaire',  (string) $src->prix_unitaire->value);
             $ligne->Validate('total_ligne',    (string) $src->total_ligne->value);
+            foreach (['section_no', 'section_type', 'section_titre', 'section_libelle', 'section_note', 'section_continue', 'bloc_no', 'unite', 'type_ligne'] as $champ) {
+                $ligne->Validate($champ, (string) $src->$champ->value);
+            }
             $ligne->Insert();
         }
 
@@ -1045,14 +1166,23 @@ function lignesPourPdf($classe, $champCle, $numero) {
                 $p = new Produit();
                 $unites[$code] = $p->get($code) ? (string) $p->unite->value : '';
             }
+            $uniteLigne = (string) $r->unite->value;
             $res[] = [
                 'no'          => (int) $r->no_ligne->value,
                 'categorie'   => (string) $r->categorie->value,
                 'designation' => (string) $r->designation->value,
                 'quantite'    => $r->quantite->value,
-                'unite'       => $unites[$code],
+                'unite'       => $uniteLigne !== '' ? $uniteLigne : $unites[$code],
                 'prix'        => (int) $r->prix_unitaire->value,
                 'total'       => (int) $r->total_ligne->value,
+                'type'        => ((string) $r->type_ligne->value) !== '' ? (string) $r->type_ligne->value : 'LIGNE',
+                'section_no'  => max(1, (int) $r->section_no->value),
+                'section_type' => ((string) $r->section_type->value) !== '' ? (string) $r->section_type->value : 'MO',
+                'section_titre'   => (string) $r->section_titre->value,
+                'section_libelle' => (string) $r->section_libelle->value,
+                'section_note'    => (string) $r->section_note->value,
+                'section_continue' => (int) $r->section_continue->value,
+                'bloc_no'     => (int) $r->bloc_no->value,
             ];
         }
     }
@@ -1120,6 +1250,7 @@ App::route('GET', '/devis/{numero}/pdf', function ($numero) {
         'taux_tva'       => tauxTvaDocument($devis),
         'remise_pourcentage' => (int) $devis->remise_pourcentage->value,
         'montant_remise' => (int) $devis->montant_remise->value,
+        'recap_detail'   => (int) $devis->recap_detail->value,
         'lignes'         => lignesPourPdf('LigneDevis', 'numero_devis', $numero),
         'echeances'      => echeancesPourPdf($numero),
     ];
@@ -1171,6 +1302,7 @@ App::route('GET', '/factures/{numero}/pdf', function ($numero) {
         'taux_tva'       => tauxTvaDocument($facture),
         'remise_pourcentage' => (int) $facture->remise_pourcentage->value,
         'montant_remise' => (int) $facture->montant_remise->value,
+        'recap_detail'   => (int) $facture->recap_detail->value,
         'lignes'         => lignesPourPdf('LigneFacture', 'numero_facture', $numero),
         'echeances'      => $echeances,
     ];

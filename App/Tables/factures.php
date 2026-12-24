@@ -17,7 +17,8 @@ class Facture extends Table {
         $this->field(11, 'remise_pourcentage', FieldType::integer(), caption:'Remise (%)');
         $this->field(12, 'montant_remise', FieldType::integer(), caption:'Montant remise');
 
-        $this->Keys('numero');
+         $this->field(13, 'recap_detail', FieldType::integer(), caption:'Détailler le récapitulatif');
+       $this->Keys('numero');
     }
       public function onInsert() {}
      public function onModify() {}

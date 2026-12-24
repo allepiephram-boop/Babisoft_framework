@@ -73,6 +73,57 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
 .entete-categorie { display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 8px; align-items: center; margin-bottom: 10px; }
 .entete-categorie input { font-weight: 700; }
 .ligne-prestation { padding-left: 12px; }
+.ligne.p6 { grid-template-columns: minmax(0, 3fr) 70px 90px 120px 110px 40px; }
+.ligne.ligne-titre { grid-template-columns: minmax(0, 1fr) 40px; }
+.ligne-titre input { font-weight: 700; background: #f3f6fb; }
+.groupe-sous { margin: 10px 0; }
+.sous-titre input { font-weight: 700; background: #eef2f9; }
+.aide-sous-titre { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 6px 0 2px; }
+.aide-sous-titre .note { margin: 0; }
+.entete-colonnes { padding-left: 12px; }
+.dt-pc { display: block; overflow-x: auto; }
+.dt-tel { display: none; }
+table.dtab { width: 100%; border-collapse: collapse; table-layout: fixed; border: 1px solid #8e97ad; }
+table.dtab th { background: #2a2e50; color: #fff; padding: 7px 8px; border: 1px solid #8e97ad; font-size: 13px; }
+table.dtab td { padding: 5px 8px; border: 1px solid #8e97ad; vertical-align: middle; overflow-wrap: anywhere; }
+table.dtab td.n { text-align: center; font-style: italic; font-weight: 700; }
+table.dtab td.fus { font-weight: 700; }
+table.dtab td.c { text-align: center; }
+table.dtab td.r { text-align: right; }
+table.dtab tr.dt-bloc td { background: #fff; font-weight: 700; text-align: center; }
+table.dtab tr.dt-sous td.d { background: #e1e5ee; font-weight: 700; }
+table.dtab tr.dt-total td { background: #e1e5ee; font-weight: 700; }
+.categorie-devis { border-left: 4px solid var(--bleu); padding-left: 12px; margin: 18px 0; }
+.entete-section { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.entete-section h3 { margin: 0; font-size: 16px; }
+.bloc-devis { border: 1px solid var(--bord); border-radius: 8px; padding: 12px; margin: 12px 0; background: #fff; }
+.ens-zone { max-width: 320px; margin: 8px 0; }
+.total-ligne { display: flex; justify-content: space-between; gap: 10px; padding: 8px 10px; background: #f3f6fb; border-radius: 7px; margin-top: 8px; font-weight: 600; }
+.total-cat { background: #e1e5ee; }
+.titre-cat { text-align: center; text-decoration: underline; margin: 18px 0 8px; font-size: 16px; }
+.ligne-titre td { background: #f3f6fb; font-weight: 700; }
+.ligne-total td { background: #e1e5ee; font-weight: 700; }
+.dt { border: 1px solid var(--bord); border-radius: 8px; overflow: hidden; }
+.dt-ligne { display: grid; grid-template-columns: 44px minmax(0, 1fr) 60px 70px 110px 120px; gap: 0 8px; padding: 7px 8px; border-bottom: 1px solid #eef1f7; align-items: start; }
+.dt-ligne:last-child { border-bottom: 0; }
+.dt-ligne > span { min-width: 0; overflow-wrap: anywhere; }
+.dt-ligne .n { text-align: center; grid-column: 1; }
+.dt-ligne .d { grid-column: 2; }
+.dt-ligne .u { grid-column: 3; text-align: center; }
+.dt-ligne .q { grid-column: 4; text-align: center; }
+.dt-ligne .p { grid-column: 5; text-align: right; }
+.dt-ligne .m { grid-column: 6; text-align: right; font-variant-numeric: tabular-nums; }
+.dt-tete { background: var(--marine); color: #fff; font-weight: 700; font-size: 13px; }
+.dt-bloc { background: #e8edf7; font-weight: 700; }
+.dt-bloc .d, .dt-sous .d { grid-column: 2 / -1; }
+.dt-sous { background: #f3f6fb; font-weight: 700; }
+.dt-total { background: #e1e5ee; font-weight: 700; grid-template-columns: minmax(0, 1fr) 120px; }
+.dt-total .d { grid-column: 1; text-align: right; }
+.dt-total .m { grid-column: 2; }
+.note-rouge { color: #be1e1e; font-weight: 700; font-size: 13px; margin: 6px 0 0; }
+table.recap td { padding: 7px 10px; }
+table.recap td.r { white-space: nowrap; }
+table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
 .ligne-categorie td { background: #e8edf7 !important; font-weight: 700; }
 .recherche { margin-bottom: 12px; }
 .case-option { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--marine); }
@@ -117,6 +168,33 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
   .ligne-prestation .montant::before { content: 'Total : '; font-weight: 400; color: var(--gris); }
   .ligne-prestation > .btn, .ligne.etape > .btn { justify-self: end; }
   .ligne.etape > .btn { grid-column: 1 / -1; }
+  /* Prestation : désignation, puis U / Qtés / Prix U. sur une ligne, puis total et bouton */
+  .ligne.p6 { grid-template-columns: 1fr 1fr 1.7fr; }
+  .ligne.p6 > .montant { grid-column: 1 / 3; }
+  .ligne.ligne-titre { background: #f3f6fb; border: 1px solid var(--bord); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+  .ligne.ligne-titre > .btn { grid-column: 1 / -1; justify-self: end; }
+  .bloc-devis { padding: 10px; }
+  /* Détail d'un devis : la désignation en haut, puis « Qtés U × Prix U. » et le montant à droite */
+  .dt-pc { display: none; }
+  .dt-tel { display: block; }
+  .dt-tete { display: none; }
+  .entete-colonnes { padding-left: 0; }
+  .dt-ligne { grid-template-columns: auto auto 1fr auto; grid-auto-flow: row dense; gap: 2px 6px; }
+  .dt-ligne > span:empty { display: none; }
+  .dt-ligne .n { display: none; }
+  .dt-ligne .d { grid-column: 1 / -1; }
+  .dt-ligne .q { grid-column: 1; text-align: left; }
+  .dt-ligne .u { grid-column: 2; text-align: left; }
+  .dt-ligne .p { grid-column: 3; text-align: left; }
+  .dt-ligne .p::before { content: '× '; }
+  .dt-ligne .m { grid-column: 4; font-weight: 700; }
+  .dt-bloc .n { display: block; grid-column: 1; text-align: left; }
+  .dt-bloc { grid-template-columns: 28px 1fr; }
+  .dt-bloc .d { grid-column: 2; }
+  .dt-sous .n { display: block; grid-column: 1; text-align: left; }
+  .dt-sous { grid-template-columns: 28px 1fr; }
+  .dt-sous .d { grid-column: 2; }
+  .dt-total { grid-template-columns: 1fr auto; }
   th, td { padding: 6px 7px; }
 }
 </style>
@@ -427,7 +505,7 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
   function nouveauF() {
     return { client: '__nouveau__', nom: '', telephone: '', email: '', adresse: '', validite: aujourdhui(30), objet: '', mode: 'TOTALITE', avance: 30,
       tva: false, remise: 0,
-      categories: [{ nom: '', lignes: [{ designation: '', q: 1, prix: '' }] }],
+      sections: [nouvelleSection()], recapDetail: true,
       etapes: [{ libelle: 'Démarrage des travaux', pct: 30, date: '' }, { libelle: 'Fin des travaux', pct: 70, date: '' }] };
   }
   function lierBoutonsNouveauDevisClient() {
@@ -456,12 +534,7 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
     return Object.keys(servicesParCategorie).find(function (c) { return c.toLocaleLowerCase() === recherche; });
   }
   function totauxF() {
-    var sousTotalHt = 0;
-    F.categories.forEach(function (c) {
-      c.lignes.forEach(function (l) {
-        sousTotalHt += Math.round((parseFloat(l.q) || 0) * (parseFloat(l.prix) || 0));
-      });
-    });
+    var sousTotalHt = structureF().reduce(function (x, sec) { return x + sec.total; }, 0);
     var remisePourcentage = parseInt(F.remise, 10) || 0;
     var remise = Math.round(sousTotalHt * remisePourcentage / 100);
     var ht = sousTotalHt - remise;
@@ -469,6 +542,178 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
     var tva = Math.round(ht * tauxTva / 100);
     return { sousTotalHt: sousTotalHt, remise: remise, remisePourcentage: remisePourcentage,
       ht: ht, tauxTva: tauxTva, tva: tva, ttc: ht + tva };
+  }
+  // ── Structure d'un devis : catégories (nature, titre facultatif) > désignations > sous-titres > prestations ──
+  var NATURES = { MO: 'Main d’œuvre (travaux)', FOURNITURE: 'Fourniture (vente de matériel)', AUTRE: 'Autre' };
+  function nouvelleLigne() { return { designation: '', unite: '', q: 1, prix: '' }; }
+  function nouveauGroupe(avecTitre) { return { titre: '', avecTitre: !!avecTitre, lignes: [nouvelleLigne()] }; }
+  function nouveauBloc() { return { titre: '', ens: '', groupes: [nouveauGroupe()] }; }
+  function nouvelleSection() { return { titre: '', type: 'MO', libelle: '', libelleManuel: false, note: '', continuer: false, blocs: [nouveauBloc()] }; }
+  function montantOuTiret(n) { return Number(n) > 0 ? fmt(n) : '—'; }
+  // Libellé du total : « Total » s'il n'y a qu'une catégorie, « Sous total » s'il y en a plusieurs
+  function libelleAuto(sec, nbSections) {
+    var noms = { MO: 'main d’œuvre', FOURNITURE: 'fourniture', AUTRE: 'autres prestations' };
+    return (nbSections > 1 ? 'Sous total ' : 'Total ') + (noms[sec.type] || noms.MO);
+  }
+  function libelleSection(sec) {
+    return sec.libelleManuel && String(sec.libelle).trim() ? sec.libelle : libelleAuto(sec, F.sections.length);
+  }
+  function totalBloc(b) {
+    var t = parseInt(b.ens, 10) || 0;
+    b.groupes.forEach(function (g) {
+      g.lignes.forEach(function (l) {
+        if (l.prix !== '' && l.prix !== null) t += Math.round((parseFloat(l.q) || 0) * (parseFloat(l.prix) || 0));
+      });
+    });
+    return t;
+  }
+  function structureF() {
+    return F.sections.map(function (s) {
+      var blocs = s.blocs.map(function (b) { return { titre: b.titre, total: totalBloc(b) }; });
+      return { type: s.type, titre: s.titre, libelle: libelleSection(s), blocs: blocs, total: blocs.reduce(function (x, b) { return x + b.total; }, 0) };
+    });
+  }
+  // Regroupe les lignes à plat d'un devis ou d'une facture : catégories > désignations > sous-titres (groupes) > lignes
+  function structureLignes(lignes) {
+    var sections = [], sec = null, bloc = null;
+    lignes.forEach(function (l) {
+      var sn = parseInt(l.section_no, 10) || 1;
+      if (!sec || sec.no !== sn) {
+        sec = { no: sn, type: l.section_type || 'MO', titre: l.section_titre || '', libelle: l.section_libelle || 'Total', note: l.section_note || '',
+          continuer: Number(l.section_continue) === 1, blocs: [], total: 0 };
+        sections.push(sec); bloc = null;
+      }
+      var cle = (parseInt(l.bloc_no, 10) || 0) + '|' + (l.categorie || '');
+      if (!bloc || bloc.cle !== cle) { bloc = { cle: cle, titre: l.categorie || '', groupes: [], ens: null, total: 0 }; sec.blocs.push(bloc); }
+      var type = l.type_ligne || 'LIGNE';
+      if (type === 'ENS') bloc.ens = l;
+      else if (type === 'TITRE') bloc.groupes.push({ titre: l.designation, lignes: [] });
+      else {
+        if (!bloc.groupes.length) bloc.groupes.push({ titre: '', lignes: [] });
+        bloc.groupes[bloc.groupes.length - 1].lignes.push(l);
+      }
+      bloc.total += Number(l.total_ligne) || 0;
+      sec.total += Number(l.total_ligne) || 0;
+    });
+    return sections;
+  }
+  function montantRecap(n) { return Number(n) > 0 ? nb(n) + ' FCFA' : '—'; }
+  // Devis récapitulatif : un total par nature (main d'œuvre, fourniture), puis les autres catégories
+  function recapHtml(sections) {
+    var mo = null, fo = null, autres = [];
+    sections.forEach(function (sec) {
+      var t = sec.type || 'MO';
+      if (t === 'FOURNITURE') fo = (fo || 0) + sec.total;
+      else if (t === 'AUTRE') autres.push(sec);
+      else mo = (mo || 0) + sec.total;
+    });
+    var rows = '';
+    if (mo !== null) rows += '<tr class="total-cat"><td>Total main d’œuvre</td><td class="r">' + montantRecap(mo) + '</td></tr>';
+    if (fo !== null) rows += '<tr class="total-cat"><td>Total fourniture</td><td class="r">' + montantRecap(fo) + '</td></tr>';
+    autres.forEach(function (sec) {
+      rows += '<tr class="total-cat"><td>' + esc(String(sec.libelle || 'Total autres prestations').replace(/^Sous total/i, 'Total')) + '</td><td class="r">' + montantRecap(sec.total) + '</td></tr>';
+    });
+    return '<div class="tablewrap"><table class="recap"><tbody>' + rows + '</tbody></table></div>';
+  }
+  // Tableaux d'un devis ou d'une facture (écran de détail), comme les modèles : numéros par sous-titre,
+  // montant global (ens) fusionné au centre des lignes. Sur téléphone : une version en cartes.
+  function tableauxHtml(sections) {
+    var numero = 0;
+    return sections.map(function (sec, si) {
+      if (si === 0 || !sec.continuer) numero = 0;
+      var pc = '', tel = '';
+      sec.blocs.forEach(function (b) {
+        var prixees = b.groupes.some(function (g) { return g.lignes.some(function (l) { return Number(l.total_ligne) > 0; }); });
+        var fusion = !!b.ens && !prixees, fait = false, rangs = 0;
+        b.groupes.forEach(function (g) { rangs += (g.titre ? 1 : 0) + g.lignes.length; });
+        var titre = esc(b.titre || 'Prestations');
+        pc += '<tr class="dt-bloc"><td></td><td colspan="5" class="c">' + titre + '</td></tr>';
+        tel += '<div class="dt-ligne dt-bloc"><span class="n"></span><span class="d">' + titre + '</span></div>';
+        if (fusion) tel += '<div class="dt-ligne"><span class="d">Montant pour l’ensemble (ens × 1)</span><span class="m">' + nb(b.ens.total_ligne) + '</span></div>';
+        function droite(l) {
+          if (fusion) {
+            if (fait) return '';
+            fait = true;
+            var r = ' rowspan="' + Math.max(rangs, 1) + '"';
+            return '<td class="c fus"' + r + '>ens</td><td class="c fus"' + r + '>1</td><td class="r fus"' + r + '>' + nb(b.ens.prix_unitaire) + '</td><td class="r fus"' + r + '>' + nb(b.ens.total_ligne) + '</td>';
+          }
+          var t = l ? Number(l.total_ligne) || 0 : 0;
+          return '<td class="c">' + (t ? esc(l.unite || '') : '') + '</td><td class="c">' + (t ? qte(l.quantite) : '') + '</td><td class="r">' + (t ? nb(l.prix_unitaire) : '') + '</td><td class="r">' + (t ? nb(t) : '') + '</td>';
+        }
+        b.groupes.forEach(function (g) {
+          numero++;
+          var rg = (g.titre ? 1 : 0) + g.lignes.length, premier = true;
+          function num() { if (!premier) return ''; premier = false; return '<td class="n" rowspan="' + rg + '">' + numero + '</td>'; }
+          if (g.titre) {
+            pc += '<tr class="dt-sous">' + num() + '<td class="d">' + esc(g.titre) + '</td>' + droite(null) + '</tr>';
+            tel += '<div class="dt-ligne dt-sous"><span class="n">' + numero + '</span><span class="d">' + esc(g.titre) + '</span></div>';
+          }
+          g.lignes.forEach(function (l) {
+            var t = Number(l.total_ligne) || 0;
+            pc += '<tr>' + num() + '<td class="d">' + esc(l.designation) + '</td>' + droite(l) + '</tr>';
+            tel += '<div class="dt-ligne"><span class="d">' + esc(l.designation) + '</span>' + (t ? '<span class="u">' + esc(l.unite || '') + '</span><span class="q">' + qte(l.quantite) +
+              '</span><span class="p">' + nb(l.prix_unitaire) + '</span><span class="m">' + nb(t) + '</span>' : '') + '</div>';
+          });
+        });
+        if (b.ens && prixees) {   // cas mixte : le montant global ferme la désignation
+          pc += '<tr><td></td><td class="d">Montant pour l’ensemble des autres prestations</td><td class="c">ens</td><td class="c">1</td><td class="r">' + nb(b.ens.prix_unitaire) + '</td><td class="r">' + nb(b.ens.total_ligne) + '</td></tr>';
+          tel += '<div class="dt-ligne"><span class="d">Montant pour l’ensemble des autres prestations</span><span class="m">' + nb(b.ens.total_ligne) + '</span></div>';
+        }
+      });
+      var lib = esc(sec.libelle || 'Total'), tot = sec.total > 0 ? nb(sec.total) : '—';
+      pc += '<tr class="dt-total"><td colspan="5" class="r">' + lib + '</td><td class="r">' + tot + '</td></tr>';
+      tel += '<div class="dt-ligne dt-total"><span class="d">' + lib + '</span><span class="m">' + tot + '</span></div>';
+      return (sec.titre ? '<h3 class="titre-cat">' + esc(sec.titre) + '</h3>' : '') +
+        '<div class="dt-pc"><table class="dtab"><colgroup><col style="width:52px"><col><col style="width:64px"><col style="width:72px"><col style="width:120px"><col style="width:130px"></colgroup>' +
+        '<thead><tr><th>N°</th><th>DÉSIGNATION</th><th>U</th><th>Qtés</th><th>Prix U.</th><th>MONTANT</th></tr></thead><tbody>' + pc + '</tbody></table></div>' +
+        '<div class="dt-tel dt">' + tel + '</div>' +
+        (sec.note ? '<p class="note-rouge">N B : ' + esc(sec.note) + '</p>' : '');
+    }).join('');
+  }
+  function ligneHtml(l, si, bi, gi, li) {
+    var ref = ' data-si="' + si + '" data-bi="' + bi + '" data-gi="' + gi + '" data-li="' + li + '"';
+    var retirer = '<button class="btn sec petit" data-act="delligne"' + ref + ' title="Retirer la ligne">✕<span class="retirer"> Retirer</span></button>';
+    var tot = Math.round((parseFloat(l.q) || 0) * (parseFloat(l.prix) || 0));
+    return '<div class="ligne p6 ligne-prestation"><label class="champ"><span class="lbl">Désignation</span><input maxlength="150" list="services-' + si + '-' + bi + '" placeholder="Prestation" value="' + esc(l.designation) + '"' + ref + ' data-k="designation"></label>' +
+      '<label class="champ"><span class="lbl">U</span><input maxlength="10" placeholder="U" value="' + esc(l.unite) + '"' + ref + ' data-k="unite" aria-label="Unité"></label>' +
+      '<label class="champ"><span class="lbl">Qtés</span><input type="number" min="0.01" step="0.01" value="' + esc(l.q) + '"' + ref + ' data-k="q" aria-label="Quantité"></label>' +
+      '<label class="champ"><span class="lbl">Prix U. (FCFA)</span><input type="number" min="1" step="1" placeholder="Prix U." value="' + esc(l.prix) + '"' + ref + ' data-k="prix" aria-label="Prix unitaire"></label>' +
+      '<div class="montant" data-tot="' + si + '-' + bi + '-' + gi + '-' + li + '">' + (l.prix !== '' ? nb(tot) : '—') + '</div>' + retirer + '</div>';
+  }
+  function groupeHtml(g, si, bi, gi) {
+    var ref = ' data-si="' + si + '" data-bi="' + bi + '" data-gi="' + gi + '"';
+    return '<div class="groupe-sous">' +
+      (g.avecTitre ? '<div class="entete-categorie sous-titre"><input maxlength="150" placeholder="Sous-titre (ex. Étude)" value="' + esc(g.titre) + '"' + ref + ' data-g="titre" aria-label="Sous-titre">' +
+        '<button class="btn sec petit" data-act="delgroupe"' + ref + ' title="Retirer ce sous-titre">✕</button></div>' : '') +
+      g.lignes.map(function (l, li) { return ligneHtml(l, si, bi, gi, li); }).join('') +
+      '<div class="actions"><button class="btn sec petit" data-act="addligne"' + ref + '>+ Ajouter une prestation</button></div></div>';
+  }
+  function blocHtml(b, si, bi) {
+    var suggestions = servicesParCategorie[categorieTrouvee(b.titre)] || [];
+    var options = suggestions.map(function (sv) { return '<option value="' + esc(sv) + '"></option>'; }).join('');
+    var ref = ' data-si="' + si + '" data-bi="' + bi + '"';
+    var sansTitre = !b.groupes.some(function (g) { return g.avecTitre; });
+    return '<div class="bloc-devis"><label for="des-' + si + '">Désignation</label><input id="des-' + si + '" maxlength="100" list="categoriesDevis" placeholder="Ex. Détail des travaux électriques" value="' + esc(b.titre) + '"' + ref + ' data-b="titre">' +
+      '<datalist id="services-' + si + '-' + bi + '">' + options + '</datalist>' +
+      '<div class="aide-sous-titre"><p class="note">Ensuite, ajoutez un sous-titre (ex. Étude), puis ses prestations.</p>' +
+        (sansTitre ? '<button class="btn sec petit" data-act="showtitre"' + ref + ' title="Ajouter un sous-titre">+ Sous-titre</button>' : '') + '</div>' +
+      '<div class="ligne p6 note entete-colonnes"><span>Prestation</span><span>U</span><span>Qtés</span><span class="montant">Prix U.</span><span class="montant">Montant</span><span></span></div>' +
+      b.groupes.map(function (g, gi) { return groupeHtml(g, si, bi, gi); }).join('') +
+      (sansTitre ? '' : '<div class="actions"><button class="btn sec petit" data-act="addgroupe"' + ref + '>+ Ajouter un sous-titre</button></div>') +
+      '<div class="ens-zone"><label for="ens-' + si + '-' + bi + '">Montant pour l’ensemble (ens)</label><input id="ens-' + si + '-' + bi + '" type="number" min="1" step="1" placeholder="Pour les prestations sans prix" value="' + esc(b.ens) + '"' + ref + ' data-b="ens"></div></div>';
+  }
+  function sectionHtml(sec, si) {
+    var total = structureF()[si].total, lib = libelleSection(sec);
+    return '<section class="categorie-devis">' +
+      (si > 0 ? '<div class="entete-section"><h3>Nouvelle catégorie</h3><button class="btn sec petit" data-act="delsec" data-si="' + si + '">✕ Retirer la catégorie</button></div>' : '') +
+      '<div class="grid"><div><label for="s-titre-' + si + '">Titre (facultatif)</label><input id="s-titre-' + si + '" maxlength="100" placeholder="Ex. Bâtiment A" value="' + esc(sec.titre) + '" data-si="' + si + '" data-s="titre"></div>' +
+      '<div><label for="s-type-' + si + '">Nature</label><select id="s-type-' + si + '" data-si="' + si + '" data-s="type">' +
+        Object.keys(NATURES).map(function (k) { return '<option value="' + k + '"' + (sec.type === k ? ' selected' : '') + '>' + esc(NATURES[k]) + '</option>'; }).join('') + '</select></div></div>' +
+      blocHtml(sec.blocs[0], si, 0) +
+      '<div class="grid" style="margin-top:10px"><div><label for="s-lib-' + si + '">Libellé du total</label><input id="s-lib-' + si + '" maxlength="60" value="' + esc(lib) + '" data-si="' + si + '" data-s="libelle"></div>' +
+      '<div><label for="s-note-' + si + '">Note (facultatif)</label><input id="s-note-' + si + '" maxlength="250" placeholder="Ex. avec 12 bureaux et 8 salles de classe" value="' + esc(sec.note) + '" data-si="' + si + '" data-s="note"></div></div>' +
+      (si > 0 ? '<label class="case-option" style="margin-top:8px"><input type="checkbox" data-si="' + si + '" data-s="continuer"' + (sec.continuer ? ' checked' : '') + '> Continuer la numérotation de la catégorie précédente</label>' : '') +
+      '<div class="total-ligne total-cat"><span data-seclib="' + si + '">' + esc(lib) + '</span><b data-sectot="' + si + '">' + montantOuTiret(total) + '</b></div></section>';
   }
   function formDevis() {
     if (!F) F = nouveauF();
@@ -481,22 +726,7 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
         '<div><label>E-mail</label><input id="f_mail" data-client="email" maxlength="100" value="' + esc(F.email) + '"></div>' +
         '<div><label>Adresse</label><input id="f_adr" data-client="adresse" maxlength="150" value="' + esc(F.adresse) + '"></div></div>'
       : (F.client ? historiqueClientHtml(F.client) : '');
-    var categories = F.categories.map(function (c, ci) {
-      var catKey = categorieTrouvee(c.nom), suggestions = servicesParCategorie[catKey] || [];
-      var options = suggestions.map(function (s) { return '<option value="' + esc(s) + '"></option>'; }).join('');
-      var lignes = c.lignes.map(function (l, li) {
-        var tot = Math.round((parseFloat(l.q) || 0) * (parseFloat(l.prix) || 0));
-        return '<div class="ligne ligne-prestation"><label class="champ"><span class="lbl">Sous-catégorie / prestation</span><input maxlength="150" list="services-' + ci + '" placeholder="Sous-catégorie / prestation" value="' + esc(l.designation) + '" data-g="' + ci + '" data-l="' + li + '" data-k="designation"></label>' +
-          '<label class="champ"><span class="lbl">Quantité</span><input type="number" min="0.01" step="0.01" value="' + esc(l.q) + '" data-g="' + ci + '" data-l="' + li + '" data-k="q" aria-label="Quantité"></label>' +
-          '<label class="champ"><span class="lbl">Prix unitaire (FCFA)</span><input type="number" min="1" step="1" placeholder="Prix unitaire" value="' + esc(l.prix) + '" data-g="' + ci + '" data-l="' + li + '" data-k="prix" aria-label="Prix unitaire"></label>' +
-          '<div class="montant" data-tot="' + ci + '-' + li + '">' + (l.prix ? nb(tot) : '—') + '</div>' +
-          '<button class="btn sec petit" data-del="' + ci + '-' + li + '" title="Retirer la ligne">✕<span class="retirer"> Retirer</span></button></div>';
-      }).join('');
-      return '<section class="groupe-devis"><div class="entete-categorie"><input maxlength="100" list="categoriesDevis" placeholder="' + (window.matchMedia('(max-width: 640px)').matches ? 'Catégorie' : 'Catégorie (ex. Construction)') + '" value="' + esc(c.nom) + '" data-categorie="' + ci + '">' +
-        '<button class="btn sec petit" data-delcat="' + ci + '" title="Retirer la catégorie">✕</button></div><datalist id="services-' + ci + '">' + options + '</datalist>' +
-        '<div class="ligne note entete-colonnes" style="margin-bottom:4px"><span>Sous-catégorie / prestation</span><span>Quantité</span><span class="montant">Prix unitaire</span><span class="montant">Total</span><span></span></div>' +
-        lignes + '<div class="actions"><button class="btn sec petit" data-addligne="' + ci + '">+ Ajouter une prestation</button></div></section>';
-    }).join('');
+    var categories = F.sections.map(sectionHtml).join('');
     var t = totauxF(), ech = '';
     if (F.mode === 'TOTALITE') {
       ech = '<p class="note">Un seul versement de 100 % avant les travaux.</p>';
@@ -521,8 +751,10 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
       '<div><label>Mode de paiement</label><select id="f_mode">' + Object.keys(MODES).map(function (k) {
         return '<option value="' + k + '"' + (F.mode === k ? ' selected' : '') + '>' + esc(MODES[k]) + '</option>';
       }).join('') + '</select></div></div>' + nouveauClient + '</div>' +
-      '<div class="card"><h2>Lignes du devis</h2><datalist id="categoriesDevis">' + Object.keys(servicesParCategorie).map(function (c) { return '<option value="' + esc(c) + '"></option>'; }).join('') + '</datalist>' +
-      categories + '<div class="actions"><button class="btn sec petit" id="addCategorie">+ Ajouter une catégorie</button></div>' +
+      '<div class="card"><h2>Détail des travaux</h2><datalist id="categoriesDevis">' + Object.keys(servicesParCategorie).map(function (c) { return '<option value="' + esc(c) + '"></option>'; }).join('') + '</datalist>' +
+      categories + '<div class="actions"><button class="btn sec petit" id="addCategorie">+ Nouvelle catégorie</button></div></div>' +
+      '<div class="card"><h2>Devis récapitulatif</h2>' +
+      '<div id="recap">' + recapHtml(structureF()) + '</div>' +
       '<div class="grid" style="margin-top:14px"><label class="case-option"><input id="f_tva" type="checkbox"' + (F.tva ? ' checked' : '') + '> Appliquer la TVA (' + TVA + ' %)</label>' +
       '<div><label for="f_remise">Remise globale (%)</label><input id="f_remise" type="number" min="0" max="100" step="1" value="' + esc(F.remise) + '"><span class="note">Déduite du HT avant calcul de la TVA.</span></div></div>' +
       '<div class="totaux" id="totaux">' + totauxHtml(t) + '</div>' +
@@ -579,14 +811,25 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
     if (z) { z.textContent = s + ' %'; z.className = 'somme ' + (s === 100 ? 'bon' : 'mauvais'); }
   }
   function majTotaux() {
-    var t = totauxF();
+    var t = totauxF(), st = structureF();
     document.getElementById('totaux').innerHTML = totauxHtml(t);
-    F.categories.forEach(function (c, ci) {
-      c.lignes.forEach(function (l, li) {
-        var z = document.querySelector('[data-tot="' + ci + '-' + li + '"]');
-        if (z) z.textContent = l.prix ? nb(Math.round((parseFloat(l.q) || 0) * (parseFloat(l.prix) || 0))) : '—';
+    F.sections.forEach(function (sec, si) {
+      sec.blocs.forEach(function (b, bi) {
+        var z = document.querySelector('[data-bloctot="' + si + '-' + bi + '"]');
+        if (z) z.textContent = montantOuTiret(st[si].blocs[bi].total);
+        b.groupes.forEach(function (g, gi) {
+          g.lignes.forEach(function (l, li) {
+            var m = document.querySelector('[data-tot="' + si + '-' + bi + '-' + gi + '-' + li + '"]');
+            if (m) m.textContent = l.prix !== '' ? nb(Math.round((parseFloat(l.q) || 0) * (parseFloat(l.prix) || 0))) : '—';
+          });
+        });
       });
+      var zs = document.querySelector('[data-sectot="' + si + '"]'); if (zs) zs.textContent = montantOuTiret(st[si].total);
+      var zl = document.querySelector('[data-seclib="' + si + '"]'); if (zl) zl.textContent = st[si].libelle;
+      var champ = document.getElementById('s-lib-' + si);   // libellé automatique : suit la nature et le nombre de catégories
+      if (champ && !sec.libelleManuel && document.activeElement !== champ) champ.value = st[si].libelle;
     });
+    var r = document.getElementById('recap'); if (r) r.innerHTML = recapHtml(st);
     var a = document.getElementById('aperAvance'); if (a) a.textContent = avanceTexte(t.ttc);
   }
   function liaisonsForm() {
@@ -598,50 +841,56 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
     document.querySelectorAll('[data-client]').forEach(function (el) {
       el.addEventListener('input', function () { F[el.getAttribute('data-client')] = el.value; });
     });
-    document.querySelectorAll('[data-g][data-l]').forEach(function (el) {
-      el.addEventListener('input', function () {
-        var l = F.categories[+el.getAttribute('data-g')].lignes[+el.getAttribute('data-l')], k = el.getAttribute('data-k');
-        l[k] = el.value;
+    document.querySelectorAll('[data-s]').forEach(function (el) {
+      el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', function () {
+        var sec = F.sections[+el.getAttribute('data-si')], k = el.getAttribute('data-s');
+        sec[k] = el.type === 'checkbox' ? el.checked : el.value;
+        if (k === 'libelle') sec.libelleManuel = String(el.value).trim() !== '';
+        if (k === 'type' && !sec.libelleManuel) sec.libelle = '';
         majTotaux();
       });
     });
-    document.querySelectorAll('[data-del]').forEach(function (b) {
-      b.onclick = function () {
-        var index = b.getAttribute('data-del').split('-').map(Number);
-        var groupe = F.categories[index[0]];
-        groupe.lignes.splice(index[1], 1);
-        if (!groupe.lignes.length) groupe.lignes.push({ designation: '', q: 1, prix: '' });
-        formDevis();
-      };
-    });
-    document.querySelectorAll('[data-categorie]').forEach(function (el) {
-      el.onchange = function () {
-        // Met à jour seulement les suggestions : redessiner le formulaire faisait perdre le curseur au champ suivant
-        var ci = +el.getAttribute('data-categorie');
-        F.categories[ci].nom = el.value;
-        var liste = document.getElementById('services-' + ci);
-        if (liste) {
-          liste.innerHTML = (servicesParCategorie[categorieTrouvee(el.value)] || []).map(function (sv) {
+    document.querySelectorAll('[data-b]').forEach(function (el) {
+      var b = function () { return F.sections[+el.getAttribute('data-si')].blocs[+el.getAttribute('data-bi')]; };
+      el.addEventListener('input', function () { b()[el.getAttribute('data-b')] = el.value; majTotaux(); });
+      if (el.getAttribute('data-b') === 'titre') {
+        // Suggestions de prestations selon la désignation, sans redessiner le formulaire
+        el.addEventListener('change', function () {
+          var liste = document.getElementById('services-' + el.getAttribute('data-si') + '-' + el.getAttribute('data-bi'));
+          if (liste) liste.innerHTML = (servicesParCategorie[categorieTrouvee(el.value)] || []).map(function (sv) {
             return '<option value="' + esc(sv) + '"></option>';
           }).join('');
-        }
-      };
-      el.oninput = function () { F.categories[+el.getAttribute('data-categorie')].nom = el.value; };
+        });
+      }
     });
-    document.querySelectorAll('[data-delcat]').forEach(function (b) {
-      b.onclick = function () {
-        F.categories.splice(+b.getAttribute('data-delcat'), 1);
-        if (!F.categories.length) F.categories.push({ nom: '', lignes: [{ designation: '', q: 1, prix: '' }] });
+    document.querySelectorAll('[data-g]').forEach(function (el) {
+      el.addEventListener('input', function () {
+        F.sections[+el.getAttribute('data-si')].blocs[+el.getAttribute('data-bi')].groupes[+el.getAttribute('data-gi')].titre = el.value;
+      });
+    });
+    document.querySelectorAll('[data-k][data-li]').forEach(function (el) {
+      el.addEventListener('input', function () {
+        F.sections[+el.getAttribute('data-si')].blocs[+el.getAttribute('data-bi')].groupes[+el.getAttribute('data-gi')].lignes[+el.getAttribute('data-li')][el.getAttribute('data-k')] = el.value;
+        majTotaux();
+      });
+    });
+    document.querySelectorAll('[data-act]').forEach(function (btn) {
+      btn.onclick = function () {
+        var a = btn.getAttribute('data-act'), si = +btn.getAttribute('data-si'), bi = +btn.getAttribute('data-bi'), gi = +btn.getAttribute('data-gi'), li = +btn.getAttribute('data-li');
+        var sec = F.sections[si], bloc = sec && sec.blocs[bi], groupe = bloc && bloc.groupes[gi];
+        if (a === 'addligne') groupe.lignes.push(nouvelleLigne());
+        else if (a === 'delligne') { groupe.lignes.splice(li, 1); if (!groupe.lignes.length) groupe.lignes.push(nouvelleLigne()); }
+        else if (a === 'showtitre') bloc.groupes[0].avecTitre = true;
+        else if (a === 'addgroupe') bloc.groupes.push(nouveauGroupe(true));
+        else if (a === 'delgroupe') {
+          if (bloc.groupes.length === 1) { bloc.groupes[0].avecTitre = false; bloc.groupes[0].titre = ''; }   // les prestations restent
+          else bloc.groupes.splice(gi, 1);
+        }
+        else if (a === 'delsec') { F.sections.splice(si, 1); if (!F.sections.length) F.sections.push(nouvelleSection()); }
         formDevis();
       };
     });
-    document.querySelectorAll('[data-addligne]').forEach(function (b) {
-      b.onclick = function () { F.categories[+b.getAttribute('data-addligne')].lignes.push({ designation: '', q: 1, prix: '' }); formDevis(); };
-    });
-    document.getElementById('addCategorie').onclick = function () {
-      F.categories.push({ nom: '', lignes: [{ designation: '', q: 1, prix: '' }] });
-      formDevis();
-    };
+    document.getElementById('addCategorie').onclick = function () { F.sections.push(nouvelleSection()); formDevis(); };
     var av = document.getElementById('avance');
     if (av) av.oninput = function () { F.avance = av.value; majTotaux(); };
     document.querySelectorAll('[data-e]').forEach(function (el) {
@@ -658,25 +907,57 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
   function envoyerDevis() {
     if (!F.client) return erreur('Choisissez un client depuis sa fiche ou renseignez les informations du nouveau client.');
     if (F.client === '__nouveau__' && !F.nom.trim()) return erreur('Le nom du client ou de l’entreprise est obligatoire.');
-    var lignes = [];
-    F.categories.forEach(function (c) {
-      c.lignes.forEach(function (l) {
-        if (l.designation.trim()) lignes.push({ categorie: c.nom.trim(), designation: l.designation.trim(), q: l.q, prix: l.prix });
+    // Mise à plat : chaque ligne porte sa catégorie et sa désignation ; un sous-titre devient une ligne sans montant
+    var lignes = [], sn = 0, bn = 0;
+    for (var si = 0; si < F.sections.length; si++) {
+      var sec = F.sections[si], dansSection = [];
+      for (var bi = 0; bi < sec.blocs.length; bi++) {
+        var b = sec.blocs[bi], dansBloc = [];
+        for (var gi = 0; gi < b.groupes.length; gi++) {
+          var g = b.groupes[gi], dansGroupe = [];
+          for (var li = 0; li < g.lignes.length; li++) {
+            var l = g.lignes[li];
+            if (!l.designation.trim()) continue;
+            var o = { type_ligne: 'LIGNE', designation: l.designation.trim(), unite: String(l.unite || '').trim() };
+            if (l.prix !== '' && l.prix !== null) {
+              if (!(Number.isInteger(Number(l.prix)) && Number(l.prix) > 0)) return erreur('Le prix unitaire doit être un nombre entier supérieur à 0 (ou laissé vide).');
+              if (!(parseFloat(l.q) > 0)) return erreur('Chaque prestation avec un prix doit avoir une quantité supérieure à 0.');
+              o.quantite = parseFloat(l.q); o.prix_unitaire = parseInt(l.prix, 10);
+            } else if (parseFloat(l.q) > 0) {
+              o.quantite = parseFloat(l.q);
+            }
+            dansGroupe.push(o);
+          }
+          if (g.titre.trim() && dansGroupe.length) dansBloc.push({ type_ligne: 'TITRE', designation: g.titre.trim() });
+          dansBloc = dansBloc.concat(dansGroupe);
+        }
+        if (b.ens !== '' && b.ens !== null) {
+          if (!(Number.isInteger(Number(b.ens)) && Number(b.ens) > 0)) return erreur('Le montant pour l’ensemble doit être un nombre entier supérieur à 0.');
+          dansBloc.push({ type_ligne: 'ENS', prix_unitaire: parseInt(b.ens, 10) });
+        }
+        if (!dansBloc.length) continue;
+        if (!b.titre.trim()) return erreur('Donnez une désignation à chaque groupe de prestations (ex. Détail des travaux électriques).');
+        bn++;
+        dansBloc.forEach(function (x) { x.categorie = b.titre.trim(); x.bloc_no = bn; });
+        dansSection = dansSection.concat(dansBloc);
+      }
+      if (!dansSection.length) continue;
+      sn++;
+      dansSection.forEach(function (x) {
+        x.section_no = sn; x.section_type = sec.type; x.section_titre = sec.titre.trim(); x.section_libelle = libelleSection(sec).trim() || 'Total';
+        x.section_note = sec.note.trim(); x.section_continue = sec.continuer ? 1 : 0;
       });
-    });
-    if (!lignes.length) return erreur('Ajoutez au moins une désignation de matériel ou de service.');
-    for (var i = 0; i < lignes.length; i++) {
-      if (!lignes[i].categorie) return erreur('Chaque prestation doit être rattachée à une catégorie.');
-      if (!(parseFloat(lignes[i].q) > 0)) return erreur('Chaque quantité doit être supérieure à 0.');
-      if (!(Number.isInteger(Number(lignes[i].prix)) && Number(lignes[i].prix) > 0)) return erreur('Chaque prix unitaire doit être un nombre entier supérieur à 0.');
+      lignes = lignes.concat(dansSection);
     }
+    if (!lignes.length) return erreur('Ajoutez au moins une désignation avec une prestation.');
+    if (!lignes.some(function (x) { return x.prix_unitaire > 0; })) return erreur('Saisissez au moins un prix : celui d’une prestation ou un montant pour l’ensemble d’une désignation.');
     var remisePourcentage = F.remise === '' ? 0 : Number(F.remise);
     if (!Number.isInteger(remisePourcentage) || remisePourcentage < 0 || remisePourcentage > 100) {
       return erreur('La remise doit être un pourcentage entier compris entre 0 et 100.');
     }
     var corps = { mode_paiement: F.mode, date_validite: F.validite, objet: F.objet.trim(),
       taux_tva: F.tva ? TVA : 0, remise_pourcentage: remisePourcentage,
-      lignes: lignes.map(function (l) { return { categorie: l.categorie, designation: l.designation, quantite: parseFloat(l.q), prix_unitaire: parseInt(l.prix, 10) }; }) };
+      recap_detail: 0, lignes: lignes };
     if (F.client === '__nouveau__') {
       corps.client = { Nom: F.nom.trim(), telephone: F.telephone.trim(), email: F.email.trim(), adresse: F.adresse.trim() };
     } else {
@@ -714,15 +995,7 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
   function detailDevis(numero) {
     api('GET', '/devis/' + encodeURIComponent(numero)).then(function (d) {
       var facture = S.factures.find(function (f) { return f.numero_devis === d.numero; });
-      var categorieCourante = null;
-      var lignes = d.lignes.map(function (l) {
-        var rows = '', categorie = l.categorie || '';
-        if (categorie && categorie !== categorieCourante) rows += '<tr class="ligne-categorie"><td colspan="5">' + esc(categorie) + '</td></tr>';
-        categorieCourante = categorie;
-        rows += '<tr><td class="c">' + l.no_ligne + '</td><td>' + esc(l.designation) + '</td><td class="c">' + qte(l.quantite) + '</td><td class="r">' +
-          nb(l.prix_unitaire) + '</td><td class="r">' + nb(l.total_ligne) + '</td></tr>';
-        return rows;
-      }).join('');
+      var secs = structureLignes(d.lignes);
       var ech = d.echeances.map(function (e) {
         return '<tr><td class="c">' + e.no_echeance + '</td><td>' + esc(e.libelle) + '</td><td class="c">' + e.pourcentage + ' %</td><td class="r">' +
           fmt(e.montant) + '</td><td class="c">' + date(e.date_prevue) + '</td></tr>';
@@ -745,8 +1018,9 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
         (d.objet ? '<div><span>Objet</span>' + esc(d.objet) + '</div>' : '') +
         '<div><span>Règlement</span>' + esc(MODES[d.mode_paiement] || d.mode_paiement) + '</div></div>' +
         '<div class="actions">' + actions + '</div></div>' +
-        '<div class="card"><h2>Lignes</h2><div class="tablewrap"><table><thead><tr><th class="c">N°</th><th>Désignation</th><th class="c">Quantité</th><th class="r">Prix unitaire</th><th class="r">Total</th></tr></thead><tbody>' + lignes + '</tbody></table></div>' +
-        '<div class="totaux">' + totauxDocumentHtml(d) + '</div></div>' +
+        '<div class="card"><h2>Détail des travaux</h2>' + tableauxHtml(secs) + '</div>' +
+        '<div class="card"><h2>Devis récapitulatif</h2>' + recapHtml(secs) +
+        '<div class="totaux" style="margin-top:12px">' + totauxDocumentHtml(d) + '</div></div>' +
         '<div class="card"><h2>Échéancier de paiement</h2><div class="tablewrap"><table><thead><tr><th class="c">N°</th><th>Libellé</th><th class="c">%</th><th class="r">Montant</th><th class="c">Date prévue</th></tr></thead><tbody>' + ech + '</tbody></table></div></div>' +
         blocFacture;
       document.querySelectorAll('[data-st]').forEach(function (b) {
@@ -781,15 +1055,7 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
   }
   function detailFacture(numero) {
     api('GET', '/factures/' + encodeURIComponent(numero)).then(function (f) {
-      var categorieCourante = null;
-      var lignes = f.lignes.map(function (l) {
-        var rows = '', categorie = l.categorie || '';
-        if (categorie && categorie !== categorieCourante) rows += '<tr class="ligne-categorie"><td colspan="5">' + esc(categorie) + '</td></tr>';
-        categorieCourante = categorie;
-        rows += '<tr><td class="c">' + l.no_ligne + '</td><td>' + esc(l.designation) + '</td><td class="c">' + qte(l.quantite) + '</td><td class="r">' +
-          nb(l.prix_unitaire) + '</td><td class="r">' + nb(l.total_ligne) + '</td></tr>';
-        return rows;
-      }).join('');
+      var secs = structureLignes(f.lignes);
       var ech = f.echeances.map(function (e) {
         var action = e.statut === 'Payée' ? '' : '<button class="btn ok petit" data-pay="' + e.no_echeance + '">Enregistrer le paiement</button>';
         return '<tr><td class="c">' + e.no_echeance + '</td><td>' + esc(e.libelle) + '</td><td class="c">' + e.pourcentage + ' %</td><td class="r">' +
@@ -807,8 +1073,9 @@ input:focus, select:focus { outline: 2px solid var(--bleu); border-color: var(--
         '<div><span>Date</span>' + date(f.date_facture) + '</div><div><span>Échéance</span>' + date(f.date_echeance) + '</div>' +
         '<div><span>Devis d\'origine</span>' + (f.numero_devis ? '<a href="#/devis/' + encodeURIComponent(f.numero_devis) + '">' + esc(f.numero_devis) + '</a>' : '—') + '</div></div>' +
         '<div class="actions"><a class="btn sec" target="_blank" rel="noopener" href="' + BASE + '/factures/' + encodeURIComponent(f.numero) + '/pdf">Imprimer le PDF</a></div></div>' +
-        '<div class="card"><h2>Lignes</h2><div class="tablewrap"><table><thead><tr><th class="c">N°</th><th>Désignation</th><th class="c">Quantité</th><th class="r">Prix unitaire</th><th class="r">Total</th></tr></thead><tbody>' + lignes + '</tbody></table></div>' +
-        '<div class="totaux">' + totauxDocumentHtml(f) + '</div></div>' +
+        '<div class="card"><h2>Détail des travaux</h2>' + tableauxHtml(secs) + '</div>' +
+        '<div class="card"><h2>Devis récapitulatif</h2>' + recapHtml(secs) +
+        '<div class="totaux" style="margin-top:12px">' + totauxDocumentHtml(f) + '</div></div>' +
         '<div class="card"><h2>Paiements</h2>' + (ech
           ? '<div class="tablewrap"><table><thead><tr><th class="c">N°</th><th>Libellé</th><th class="c">%</th><th class="r">Montant</th><th class="c">Statut</th><th class="c"></th></tr></thead><tbody>' + ech + '</tbody></table></div>' +
             '<p class="somme ' + (f.reste_a_payer === 0 ? 'bon' : '') + '" style="text-align:right;margin:10px 0 0">Reste à payer : ' + fmt(f.reste_a_payer) + '</p>'

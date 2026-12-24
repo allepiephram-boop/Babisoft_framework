@@ -117,7 +117,7 @@ class BienPdf extends FPDF
     public $typeDoc = '';    // DEVIS ou FACTURE
     public $numeroDoc = '';
 
-    // Couleurs du logo de BIEN 
+    // Couleurs du logo 
     const MARINE = [42, 46, 80];
     const BLEU   = [82, 174, 247];
     const JAUNE  = [229, 196, 0];
@@ -197,15 +197,15 @@ class BienPdf extends FPDF
             $this->SetFont('Helvetica', '', 7.5);
             $this->couleurTexte([150, 155, 165]);
             $this->SetXY($x, 19);
-            $this->Cell($largeurLogo, 4, 'LOGO DE BIEN', 0, 2, 'C');
-            $this->Cell($largeurLogo, 4, '(pdf/logo.png)', 0, 0, 'C');
+            $this->Cell($largeurLogo, 4, 'LOGO', 0, 2, 'C');
+           
         }
 
         $xt = $x + $largeurLogo + 5;
         $this->SetXY($xt, 12);
         $this->SetFont('Helvetica', 'B', 13);
         $this->couleurTexte(self::MARINE);
-
+        $this->Cell(100, 6, $e['nom'] ?? 'nom etrepr', 0, 2);
         $this->SetFont('Helvetica', '', 8);
         $this->couleurTexte(self::GRIS);
         $adresse = trim(($e['adresse'] ?? '') . ((($e['adresse'] ?? '') !== '' && ($e['ville'] ?? '') !== '') ? ', ' : '') . ($e['ville'] ?? ''));
@@ -246,7 +246,7 @@ class BienPdf extends FPDF
         $this->SetFont('Helvetica', '', 7.5);
         $this->couleurTexte(self::GRIS);
         $nom = $this->ent['nom'] ?? 'BIEN';
-        $this->Cell(180, 3.8, 'Forme juridique : ' . $this->val('forme') . '  ·  Capital : ' . $this->val('capital') . ' FCFA', 0, 2, 'C');
+        $this->Cell(180, 3.8, $nom . '  ·  Forme juridique : ' . $this->val('forme'), 0, 2, 'C');
         $this->Cell(180, 3.8, 'RCCM : ' . $this->val('rccm') . '  ·  N° compte contribuable : ' . $this->val('ncc') . '  ·  Centre des impôts : ' . $this->val('centre_impot'), 0, 2, 'C');
         $this->Cell(180, 3.8, $this->val('adresse') . ', ' . ($this->ent['ville'] ?? '') . '  ·  ' . ($this->ent['site'] ?? ''), 0, 2, 'C');
         $this->Cell(180, 3.8, 'Page ' . $this->PageNo() . ' / {nb}', 0, 0, 'C');
@@ -310,6 +310,145 @@ class BienPdf extends FPDF
         return false;
     }
 
+    // Regroupe les lignes à plat : catégories > désignations > sous-titres (groupes) > lignes (anciens devis compris)
+    public static function structurer(array $lignes)
+    {
+        $sections = [];
+        $si = -1;
+        $bi = -1;
+        foreach ($lignes as $l) {
+            $sn = max(1, (int) ($l['section_no'] ?? 1));
+            if ($si < 0 || $sections[$si]['no'] !== $sn) {
+                $sections[] = ['no' => $sn, 'type' => (string) ($l['section_type'] ?? 'MO'), 'titre' => (string) ($l['section_titre'] ?? ''),
+                    'libelle' => ($l['section_libelle'] ?? '') !== '' ? $l['section_libelle'] : 'Total',
+                    'note' => (string) ($l['section_note'] ?? ''), 'continue' => (int) ($l['section_continue'] ?? 0) === 1,
+                    'blocs' => [], 'total' => 0];
+                $si = count($sections) - 1;
+                $bi = -1;
+            }
+            $cle = (int) ($l['bloc_no'] ?? 0) . '|' . ($l['categorie'] ?? '');
+            if ($bi < 0 || $sections[$si]['blocs'][$bi]['cle'] !== $cle) {
+                $sections[$si]['blocs'][] = ['cle' => $cle, 'titre' => (string) ($l['categorie'] ?? ''), 'groupes' => [], 'ens' => null, 'total' => 0];
+                $bi = count($sections[$si]['blocs']) - 1;
+            }
+            $type = $l['type'] ?? 'LIGNE';
+            $bloc = &$sections[$si]['blocs'][$bi];
+            if ($type === 'ENS') {
+                $bloc['ens'] = $l;
+            } elseif ($type === 'TITRE') {
+                $bloc['groupes'][] = ['titre' => (string) $l['designation'], 'lignes' => []];
+            } else {
+                if (!$bloc['groupes']) {
+                    $bloc['groupes'][] = ['titre' => '', 'lignes' => []];
+                }
+                $bloc['groupes'][count($bloc['groupes']) - 1]['lignes'][] = $l;
+            }
+            $bloc['total'] += (int) $l['total'];
+            unset($bloc);
+            $sections[$si]['total'] += (int) $l['total'];
+        }
+        return $sections;
+    }
+
+    // Trace une série de rangs du tableau sur la page courante (cellules fusionnées comprises)
+    private function tracerSegment(array $rangs, $y0, array $cols, $fusion, array &$etat)
+    {
+        $xD = 15 + $cols[0];
+        $xU = $xD + $cols[1];
+        $xQ = $xU + $cols[2];
+        $xP = $xQ + $cols[3];
+        $xM = $xP + $cols[4];
+        $y = $y0;
+        $groupes = [];
+        $this->couleurTrait([120, 128, 150]);
+        $this->SetLineWidth(0.2);
+        foreach ($rangs as $r) {
+            $h = $r['h'];
+            if ($r['kind'] === 'titre') {
+                $this->couleurFond([255, 255, 255]);
+                $this->Rect(15, $y, 180, $h);
+                $this->couleurTexte(self::MARINE);
+                $this->SetFont('Helvetica', 'B', 9.5);
+                $this->SetXY(15, $y + ($h - 5) / 2);
+                $this->Cell(180, 5, $r['txt'][0], 0, 0, 'C');
+            } else {
+                $sous = ($r['kind'] === 'sous');
+                if ($sous) {
+                    $this->couleurFond([225, 229, 238]);
+                    $this->Rect($xD, $y, $cols[1], $h, 'DF');
+                } else {
+                    $this->Rect($xD, $y, $cols[1], $h);
+                }
+                $this->couleurTexte(self::MARINE);
+                $this->SetFont('Helvetica', $sous ? 'B' : '', 9);
+                foreach ($r['txt'] as $k => $t) {
+                    $this->SetXY($xD + 2, $y + 1.2 + 4.6 * $k);
+                    $this->Cell($cols[1] - 4, 4.6, $t, 0, 0, 'L');
+                }
+                if (!$fusion) {
+                    foreach ([[$xU, 2], [$xQ, 3], [$xP, 4], [$xM, 5]] as $c) {
+                        $this->Rect($c[0], $y, $cols[$c[1]], $h);
+                    }
+                    if ($r['kind'] === 'ligne' && $r['l'] !== null && $r['l']['total'] > 0) {
+                        $this->SetFont('Helvetica', '', 9);
+                        $this->SetXY($xU, $y + 1.2);
+                        $this->Cell($cols[2], 4.6, $r['l']['unite'], 0, 0, 'C');
+                        $this->Cell($cols[3], 4.6, pdfQuantite($r['l']['quantite']), 0, 0, 'C');
+                        $this->Cell($cols[4] - 2, 4.6, pdfNombre($r['l']['prix']), 0, 0, 'R');
+                        $this->Cell(2, 4.6, '', 0, 0);
+                        $this->Cell($cols[5] - 2, 4.6, pdfNombre($r['l']['total']), 0, 0, 'R');
+                    }
+                }
+                if ($r['g'] >= 0) {
+                    if (!isset($groupes[$r['g']])) {
+                        $groupes[$r['g']] = ['y1' => $y, 'y2' => $y + $h, 'num' => $r['num']];
+                    } else {
+                        $groupes[$r['g']]['y2'] = $y + $h;
+                    }
+                }
+            }
+            $y += $h;
+        }
+        // Numéros : une cellule par groupe, le numéro centré (écrit une seule fois même si le groupe change de page)
+        foreach ($groupes as $g => $gr) {
+            $this->couleurFond([255, 255, 255]);
+            $this->Rect(15, $gr['y1'], $cols[0], $gr['y2'] - $gr['y1']);
+            if (empty($etat['numeroDessine'][$gr['num']])) {
+                $etat['numeroDessine'][$gr['num']] = true;
+                $this->couleurTexte(self::MARINE);
+                $this->SetFont('Helvetica', 'BI', 9);
+                $this->SetXY(15, ($gr['y1'] + $gr['y2']) / 2 - 2.3);
+                $this->Cell($cols[0], 4.6, $gr['num'], 0, 0, 'C');
+            }
+        }
+        // Montant global : quatre cellules fusionnées sur tout le segment, valeurs centrées
+        if ($fusion && $y > $y0) {
+            $yDebut = $y0;
+            if ($rangs && $rangs[0]['kind'] === 'titre') {
+                $yDebut += $rangs[0]['h'];
+            }
+            if ($y > $yDebut) {
+                foreach ([[$xU, 2], [$xQ, 3], [$xP, 4], [$xM, 5]] as $c) {
+                    $this->Rect($c[0], $yDebut, $cols[$c[1]], $y - $yDebut);
+                }
+                if (empty($etat['fusionDessinee'])) {
+                    $etat['fusionDessinee'] = true;
+                    $this->couleurTexte(self::MARINE);
+                    $this->SetFont('Helvetica', 'B', 9);
+                    $yc = ($yDebut + $y) / 2 - 2.3;
+                    $this->SetXY($xU, $yc);
+                    $this->Cell($cols[2], 4.6, 'ens', 0, 0, 'C');
+                    $this->Cell($cols[3], 4.6, '1', 0, 0, 'C');
+                    $this->Cell($cols[4] - 2, 4.6, pdfNombre($etat['ens']['prix']), 0, 0, 'R');
+                    $this->Cell(2, 4.6, '', 0, 0);
+                    $this->Cell($cols[5] - 2, 4.6, pdfNombre($etat['ens']['total']), 0, 0, 'R');
+                }
+            }
+        }
+        $this->SetY($y);
+        return $y;
+    }
+
     // ─ Corps du document ─
     private function corps(array $doc, array $client)
     {
@@ -343,59 +482,156 @@ class BienPdf extends FPDF
             $this->Ln(2);
         }
 
-        // Tableau des lignes
-        $cols = [10, 88, 22, 30, 30];
-        $titres = ['N°', 'Désignation', 'Quantité', 'Prix unitaire', 'Total'];
-        $alignes = ['C', 'L', 'C', 'R', 'R'];
-        $this->enteteTableau($cols, $titres, $alignes);
-        $zebra = false;
-        $categorieCourante = null;
-        foreach ($doc['lignes'] as $l) {
-            $categorie = trim((string) ($l['categorie'] ?? ''));
-            if ($categorie !== '' && $categorie !== $categorieCourante) {
-                if ($this->verifierPlace(8)) {
+        // Tableau des lignes : catégories > désignations > sous-titres > prestations (modèle YOUNAN / MSCK)
+        $cols = [12, 78, 14, 18, 29, 29];
+        $titres = ['N°', 'DÉSIGNATION', 'U', 'Qtés', 'Prix U.', 'MONTANT'];
+        $alignes = ['C', 'C', 'C', 'C', 'C', 'C'];
+        $numero = 0;
+        $sections = self::structurer($doc['lignes']);
+        foreach ($sections as $si => $sec) {
+            if ($sec['titre'] !== '') {
+                $this->verifierPlace(30);
+                $this->SetFont('Helvetica', 'B', 10.5);
+                $this->couleurTexte(self::MARINE);
+                $this->SetX(15);
+                $this->Cell(180, 8, $sec['titre'], 0, 1, 'C');
+                $xs = 105 - $this->GetStringWidth($sec['titre']) / 2;
+                $this->couleurTrait(self::MARINE);
+                $this->Line($xs, $this->GetY() - 1.5, 195 - ($xs - 15), $this->GetY() - 1.5);
+            }
+            $this->verifierPlace(30);
+            $this->enteteTableau($cols, $titres, $alignes);
+            if ($si === 0 || !$sec['continue']) {
+                $numero = 0;
+            }
+            foreach ($sec['blocs'] as $bloc) {
+                $prixees = false;
+                foreach ($bloc['groupes'] as $g) {
+                    foreach ($g['lignes'] as $l) {
+                        if ($l['total'] > 0) {
+                            $prixees = true;
+                        }
+                    }
+                }
+                $ens = $bloc['ens'];
+                $fusion = ($ens !== null && !$prixees);
+                // Rangs du tableau pour cette désignation
+                $this->SetFont('Helvetica', 'B', 9.5);
+                $rangs = [['kind' => 'titre', 'h' => 7.5, 'txt' => [$bloc['titre'] !== '' ? $bloc['titre'] : 'Prestations'], 'g' => -1, 'num' => 0, 'l' => null]];
+                $groupes = $bloc['groupes'];
+                if (!$groupes && $ens !== null) {
+                    $groupes[] = ['titre' => '', 'lignes' => [['designation' => 'Ensemble des prestations', 'total' => 0, 'quantite' => 0, 'unite' => '', 'prix' => 0]]];
+                }
+                foreach ($groupes as $gi => $g) {
+                    $numero++;
+                    if ($g['titre'] !== '') {
+                        $this->SetFont('Helvetica', 'B', 9);
+                        $rangs[] = ['kind' => 'sous', 'h' => max(6.5, 4.6 * count($this->lignesTexte($g['titre'], $cols[1] - 4)) + 2.5),
+                            'txt' => $this->lignesTexte($g['titre'], $cols[1] - 4), 'g' => $numero, 'num' => $numero, 'l' => null];
+                    }
+                    foreach ($g['lignes'] as $l) {
+                        $this->SetFont('Helvetica', '', 9);
+                        $t = $this->lignesTexte($l['designation'], $cols[1] - 4);
+                        $rangs[] = ['kind' => 'ligne', 'h' => max(6.5, 4.6 * count($t) + 2.5), 'txt' => $t, 'g' => $numero, 'num' => $numero, 'l' => $l];
+                    }
+                }
+                if ($ens !== null && $prixees) {   // cas mixte : le montant global ferme la désignation
+                    $this->SetFont('Helvetica', '', 9);
+                    $rangs[] = ['kind' => 'ligne', 'h' => 6.5, 'txt' => ['Montant pour l\'ensemble des autres prestations'], 'g' => $numero, 'num' => $numero,
+                        'l' => ['total' => $ens['total'], 'unite' => 'ens', 'quantite' => 1, 'prix' => $ens['prix']]];
+                }
+                // Mise en pages : on ne coupe une désignation que si elle dépasse une page
+                $hauteurTotale = array_sum(array_column($rangs, 'h'));
+                if ($this->GetY() + $hauteurTotale > $this->PageBreakTrigger && $hauteurTotale <= $this->PageBreakTrigger - 45) {
+                    $this->AddPage();
                     $this->enteteTableau($cols, $titres, $alignes);
                 }
-                $this->couleurFond(self::FOND);
-                $this->couleurTexte(self::MARINE);
-                $this->SetFont('Helvetica', 'B', 9);
-                $this->SetX(15);
-                $this->Cell(180, 8, $categorie, 0, 1, 'L', true);
-                $zebra = false;
+                $etat = ['numeroDessine' => [], 'fusionDessinee' => false, 'ens' => $ens !== null ? ['prix' => $ens['prix'], 'total' => $ens['total']] : null];
+                $segment = [];
+                $yDebut = $this->GetY();
+                $hSeg = 0;
+                foreach ($rangs as $r) {
+                    if ($segment && $yDebut + $hSeg + $r['h'] > $this->PageBreakTrigger) {
+                        $this->tracerSegment($segment, $yDebut, $cols, $fusion, $etat);
+                        $this->AddPage();
+                        $this->enteteTableau($cols, $titres, $alignes);
+                        $segment = [];
+                        $yDebut = $this->GetY();
+                        $hSeg = 0;
+                    }
+                    $segment[] = $r;
+                    $hSeg += $r['h'];
+                }
+                if ($segment) {
+                    $this->tracerSegment($segment, $yDebut, $cols, $fusion, $etat);
+                }
             }
-            $categorieCourante = $categorie;
-            $this->SetFont('Helvetica', '', 9);
-            $lignes = $this->lignesTexte($l['designation'], $cols[1] - 4);
-            $h = max(7, 4.6 * count($lignes) + 3);
-            if ($this->verifierPlace($h)) {
-                $this->enteteTableau($cols, $titres, $alignes);
-            }
-            $this->SetFont('Helvetica', '', 9);
-            $yl = $this->GetY();
-            if ($zebra) {
-                $this->couleurFond(self::FOND);
-                $this->Rect(15, $yl, 180, $h, 'F');
-            }
-            $zebra = !$zebra;
+            // Total de la catégorie
+            $this->verifierPlace(10);
+            $y = $this->GetY();
+            $this->couleurFond([225, 229, 238]);
+            $this->couleurTrait([120, 128, 150]);
+            $this->Rect(15, $y, 180, 7.5, 'DF');
             $this->couleurTexte(self::MARINE);
-            $this->SetXY(15, $yl + 1.5);
-            $this->Cell($cols[0], 4.6, $l['no'], 0, 0, 'C');
-            foreach ($lignes as $i => $txt) {
-                $this->SetXY(15 + $cols[0] + 2, $yl + 1.5 + 4.6 * $i);
-                $this->Cell($cols[1] - 4, 4.6, $txt, 0, 0, 'L');
+            $this->SetFont('Helvetica', 'B', 9.5);
+            $this->SetXY(15, $y + 1.4);
+            $this->Cell(180 - $cols[5] - 2, 4.8, $sec['libelle'], 0, 0, 'R');
+            $this->SetXY(15 + 180 - $cols[5], $y + 1.4);
+            $this->Cell($cols[5] - 2, 4.8, $sec['total'] > 0 ? pdfNombre($sec['total']) : '-', 0, 0, 'R');
+            $this->SetY($y + 7.5);
+            if ($sec['note'] !== '') {
+                $this->SetFont('Helvetica', 'B', 8.5);
+                $this->SetTextColor(190, 30, 30);
+                $this->SetX(15);
+                $this->MultiCell(180, 4.6, 'N B : ' . $sec['note']);
             }
-            $xq = 15 + $cols[0] + $cols[1];
-            $qte = pdfQuantite($l['quantite']) . (($l['unite'] ?? '') !== '' ? ' ' . $l['unite'] : '');
-            $this->SetXY($xq, $yl + 1.5);
-            $this->Cell($cols[2], 4.6, $qte, 0, 0, 'C');
-            $this->Cell($cols[3] - 2, 4.6, pdfNombre($l['prix']), 0, 0, 'R');
-            $this->Cell(2, 4.6, '', 0, 0);
-            $this->Cell($cols[4] - 2, 4.6, pdfNombre($l['total']), 0, 0, 'R');
-            $this->SetY($yl + $h);
+            $this->Ln(5);
         }
-        $this->couleurTrait([200, 205, 215]);
-        $this->Line(15, $this->GetY(), 195, $this->GetY());
-        $this->Ln(4);
+
+        // Devis récapitulatif : un total par nature, puis le montant total
+        $mo = null;
+        $fo = null;
+        $autres = [];
+        foreach ($sections as $sec) {
+            if ($sec['type'] === 'FOURNITURE') {
+                $fo = ($fo ?? 0) + $sec['total'];
+            } elseif ($sec['type'] === 'AUTRE') {
+                $autres[] = $sec;
+            } else {
+                $mo = ($mo ?? 0) + $sec['total'];
+            }
+        }
+        $lignesRecap = [];
+        if ($mo !== null) {
+            $lignesRecap[] = ['Total main d\'œuvre', $mo];
+        }
+        if ($fo !== null) {
+            $lignesRecap[] = ['Total fourniture', $fo];
+        }
+        foreach ($autres as $sec) {
+            $lignesRecap[] = [preg_replace('/^Sous total/i', 'Total', $sec['libelle']), $sec['total']];
+        }
+        if ($lignesRecap) {
+            $this->verifierPlace(14 + 7.5 * count($lignesRecap));
+            $this->SetFont('Helvetica', 'B', 10);
+            $this->couleurTexte(self::MARINE);
+            $this->SetX(15);
+            $this->Cell(180, 8, 'DEVIS RÉCAPITULATIF', 0, 1, 'C');
+            $this->couleurTrait([120, 128, 150]);
+            foreach ($lignesRecap as $lr) {
+                $y = $this->GetY();
+                $this->Rect(15, $y, 180, 7.5);
+                $this->Rect(15 + 180 - 45, $y, 45, 7.5);
+                $this->SetFont('Helvetica', 'B', 9.5);
+                $this->couleurTexte(self::MARINE);
+                $this->SetXY(15, $y + 1.4);
+                $this->Cell(180 - 47, 4.8, $lr[0], 0, 0, 'C');
+                $this->SetXY(15 + 180 - 45, $y + 1.4);
+                $this->Cell(43, 4.8, $lr[1] > 0 ? pdfMontant($lr[1]) : '-', 0, 0, 'R');
+                $this->SetY($y + 7.5);
+            }
+            $this->Ln(5);
+        }
 
         // Totaux
         $this->verifierPlace(45);
@@ -418,11 +654,12 @@ class BienPdf extends FPDF
         }
         $this->Cell(35, 7, 'Total HT', 0, 0, 'L');
         $this->Cell(35, 7, pdfMontant($doc['total_ht']), 0, 1, 'R');
-        $this->SetX(125);
         $tauxTva = (int) ($doc['taux_tva'] ?? 18);
-        $libelleTva = $tauxTva > 0 ? 'TVA (' . $tauxTva . ' %)' : 'TVA désactivée';
-        $this->Cell(35, 7, $libelleTva, 0, 0, 'L');
-        $this->Cell(35, 7, pdfMontant($doc['tva']), 0, 1, 'R');
+        if ($tauxTva > 0) {
+            $this->SetX(125);
+            $this->Cell(35, 7, 'TVA (' . $tauxTva . ' %)', 0, 0, 'L');
+            $this->Cell(35, 7, pdfMontant($doc['tva']), 0, 1, 'R');
+        }
         $this->couleurFond(self::MARINE);
         $this->couleurTexte([255, 255, 255]);
         $this->SetFont('Helvetica', 'B', 11);
@@ -501,8 +738,8 @@ class BienPdf extends FPDF
         $this->verifierPlace(34);
         $yb = $this->GetY();
         if ($estDevis) {
-            $this->boite(15, $yb, 88, 'Pour BIEN', ['Date, nom et signature'], 28, false);
-            $this->boite(107, $yb, 88, 'Bon pour accord du client', ['Date, nom et signature'], 28, false);
+            $this->boite(15, $yb, 88, 'entre', ['Date, nom et signature'], 28, false);
+            $this->boite(107, $yb, 88, 'accord du client', ['Date, nom et signature'], 28, false);
         } else {
             $lignes = [
                 'Banque : ' . $this->val('banque'),
