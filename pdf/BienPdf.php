@@ -462,7 +462,7 @@ class BienPdf extends FPDF
         if (($client['telephone'] ?? '') !== '') $lc[] = 'Tél : ' . $client['telephone'];
         if (($client['email'] ?? '') !== '') $lc[] = $client['email'];
 
-        $modes = ['TOTALITE' => 'Paiement total avant les travaux', 'AVANCE' => 'Avance, puis solde', 'ETAPES' => 'Paiement par étapes'];
+        $modes = ['TOTALITE' => 'Paiement total avant les travaux', 'AVANCE' => 'Avance, puis solde', 'ETAPES' => 'Paiement par étapes', 'CONDITIONS' => 'Selon les conditions de vente'];
         $li = ['Date : ' . pdfDate($doc['date'])];
         $li[] = $doc['libelle_limite'] . ' : ' . pdfDate($doc['date_limite']);
         if (!$estDevis && ($doc['devis_origine'] ?? '') !== '') $li[] = 'Devis d\'origine : ' . $doc['devis_origine'];
@@ -616,7 +616,7 @@ class BienPdf extends FPDF
             $this->SetFont('Helvetica', 'B', 10);
             $this->couleurTexte(self::MARINE);
             $this->SetX(15);
-            $this->Cell(180, 8, 'DEVIS RÉCAPITULATIF', 0, 1, 'C');
+            $this->Cell(180, 8, ($estDevis ? 'DEVIS RÉCAPITULATIF' : 'FACTURE RÉCAPITULATIVE'), 0, 1, 'C');
             $this->couleurTrait([120, 128, 150]);
             foreach ($lignesRecap as $lr) {
                 $y = $this->GetY();
@@ -681,8 +681,68 @@ class BienPdf extends FPDF
         $this->MultiCell(180, 4.4, $phrase);
         $this->Ln(4);
 
+        // Conditions de vente (devis) : délai et règlement par nature, comme sur les modèles
+        $conditionsVente = false;
+        if ($estDevis && !empty($doc['echeances'])) {
+            $conditionsVente = ($doc['echeances'][0]['base_type'] ?? '') !== '';
+        }
+        if ($conditionsVente) {
+            $noms = ['FOURNITURE' => 'Fourniture', 'MO' => 'Main d\'œuvre', 'AUTRE' => 'Autres prestations'];
+            $lignesCv = [];
+            if (trim((string) ($doc['delai_realisation'] ?? '')) !== '') {
+                $lignesCv[] = ['Réalisation des travaux : ' . trim($doc['delai_realisation']), null];
+            }
+            $vu = [];
+            $premier = true;
+            foreach ($doc['echeances'] as $e) {
+                $texte = '';
+                if (!isset($vu[$e['base_type']])) {
+                    $vu[$e['base_type']] = true;
+                    $texte = ($premier ? 'Conditions de règlement : ' : '') . ($noms[$e['base_type']] ?? '') . ' ';
+                }
+                $premier = false;
+                $lignesCv[] = [$texte . $e['pourcentage'] . ' % ' . $e['libelle'] . ' soit :', $e['montant']];
+            }
+            $hauteur = 12;
+            $this->SetFont('Helvetica', '', 9);
+            $mises = [];
+            foreach ($lignesCv as $lc) {
+                $t = $this->lignesTexte($lc[0], 131);
+                $mises[] = [$t, max(6.5, 4.6 * count($t) + 2.5)];
+                $hauteur += end($mises)[1];
+            }
+            $this->verifierPlace($hauteur);
+            $this->SetFont('Helvetica', 'B', 10);
+            $this->couleurTexte(self::MARINE);
+            $this->SetX(15);
+            $this->Cell(180, 7, 'CONDITIONS DE VENTE', 0, 1, 'C');
+            $xs = 105 - $this->GetStringWidth('CONDITIONS DE VENTE') / 2;
+            $this->couleurTrait(self::MARINE);
+            $this->Line($xs, $this->GetY() - 1, 210 - $xs, $this->GetY() - 1);
+            $this->couleurTrait([120, 128, 150]);
+            foreach ($lignesCv as $i => $lc) {
+                $y = $this->GetY();
+                $h = $mises[$i][1];
+                $this->Rect(15, $y, 180, $h);
+                $this->SetFont('Helvetica', 'B', 9);
+                $this->couleurTexte(self::MARINE);
+                foreach ($mises[$i][0] as $k => $t) {
+                    $this->SetXY(17, $y + 1.2 + 4.6 * $k);
+                    $this->Cell(131, 4.6, $t, 0, 0, 'L');
+                }
+                if ($lc[1] !== null) {
+                    $this->Line(150, $y, 150, $y + $h);
+                    $this->SetTextColor(190, 30, 30);
+                    $this->SetXY(150, $y + 1.2);
+                    $this->Cell(43, 4.6, pdfMontant($lc[1]), 0, 0, 'R');
+                }
+                $this->SetY($y + $h);
+            }
+            $this->Ln(5);
+        }
+
         // Échéancier
-        if (!empty($doc['echeances'])) {
+        if (!empty($doc['echeances']) && !$conditionsVente) {
             $this->verifierPlace(20 + 7 * count($doc['echeances']));
             $this->SetFont('Helvetica', 'B', 10);
             $this->couleurTexte(self::MARINE);
@@ -710,7 +770,8 @@ class BienPdf extends FPDF
                 $zebra = !$zebra;
                 $this->SetXY(15, $yl);
                 $this->Cell($cols[0], 7, $e['no'], 0, 0, 'C');
-                $this->Cell($cols[1], 7, ' ' . $e['libelle'], 0, 0, 'L');
+                $nomsNature = ['FOURNITURE' => 'Fourniture', 'MO' => 'Main d\'œuvre', 'AUTRE' => 'Autres'];
+                $this->Cell($cols[1], 7, ' ' . (($e['base_type'] ?? '') !== '' ? $nomsNature[$e['base_type']] . ' - ' : '') . $e['libelle'], 0, 0, 'L');
                 $this->Cell($cols[2], 7, $e['pourcentage'] . ' %', 0, 0, 'C');
                 $this->Cell($cols[3] - 2, 7, pdfMontant($e['montant']), 0, 0, 'R');
                 $this->Cell(2, 7, '', 0, 0);

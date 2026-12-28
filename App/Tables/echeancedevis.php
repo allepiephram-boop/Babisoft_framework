@@ -12,7 +12,8 @@ class EcheanceDevis extends Table {
              $this->field(6, 'date_prevue', FieldType::date(), caption:'Date prévue');
               $this->field(7, 'statut', FieldType::text(20), caption:'Statut');
 
-        $this->Keys('numero_devis', 'no_echeance');
+         $this->field(8, 'base_type', FieldType::text(10), caption:'Nature du règlement');
+       $this->Keys('numero_devis', 'no_echeance');
     }
       public function onInsert() {}
      public function onModify() {}

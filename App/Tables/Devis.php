@@ -18,7 +18,8 @@ class Devis extends Table {
         $this->field(12, 'remise_pourcentage', FieldType::integer(), caption:'Remise (%)');
         $this->field(13, 'montant_remise', FieldType::integer(), caption:'Montant remise');
          $this->field(14, 'recap_detail', FieldType::integer(), caption:'Détailler le récapitulatif');
-       $this->Keys('numero');
+         $this->field(15, 'delai_realisation', FieldType::text(100), caption:'Délai de réalisation');
+      $this->Keys('numero');
     }
       public function onInsert() {}
      public function onModify() {}

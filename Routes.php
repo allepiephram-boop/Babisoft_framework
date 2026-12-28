@@ -85,6 +85,85 @@ function libelleTotalAuto($type, $nbSections) {
     return ($nbSections > 1 ? 'Sous total ' : 'Total ') . ($noms[$type] ?? $noms['MO']);
 }
 
+// Échéances issues des conditions de vente : un règlement par nature (fourniture, main d'œuvre, autres),
+// en pourcentages de la part TTC de cette nature. Une nature sans prix n'a pas d'échéance.
+function echeancesConditions($conditions, $totauxNature, $ttc) {
+    $ordre = ['FOURNITURE', 'MO', 'AUTRE'];
+    $noms = ['FOURNITURE' => 'des fournitures', 'MO' => 'de la main d\'œuvre', 'AUTRE' => 'des autres prestations'];
+    if ($conditions === null) {
+        $conditions = [];
+    }
+    if (!is_array($conditions)) {
+        ErrorCode(400, 'Les conditions de règlement sont invalides');
+    }
+    $parNature = [];
+    foreach ($conditions as $c) {
+        if (!is_array($c) || !in_array($c['nature'] ?? '', $ordre, true)) {
+            ErrorCode(400, 'Condition de règlement : nature invalide (FOURNITURE, MO ou AUTRE)');
+        }
+        if (!isset($totauxNature[$c['nature']])) {
+            ErrorCode(400, 'Condition de règlement : cette nature ne figure pas dans le devis');
+        }
+        $parNature[$c['nature']] = $c['lignes'] ?? [];
+    }
+    $payantes = [];
+    foreach ($ordre as $n) {
+        if (($totauxNature[$n] ?? 0) > 0) {
+            $payantes[] = $n;
+        }
+    }
+    $sommeHt = 0;
+    foreach ($payantes as $n) {
+        $sommeHt += $totauxNature[$n];
+    }
+    $res = [];
+    $no = 0;
+    $cumulNature = 0;
+    foreach ($payantes as $i => $nature) {
+        $ttcNature = ($i === count($payantes) - 1) ? $ttc - $cumulNature : (int) round($ttc * $totauxNature[$nature] / $sommeHt);
+        $cumulNature += $ttcNature;
+        $lignes = $parNature[$nature] ?? [];
+        if ($lignes === [] || $lignes === null) {
+            $lignes = [['pourcentage' => 100, 'texte' => 'à la commande']];
+        }
+        if (!is_array($lignes) || count($lignes) > 10) {
+            ErrorCode(400, 'Règlement ' . $noms[$nature] . ' : 10 lignes au plus');
+        }
+        $lignes = array_values($lignes);
+        $somme = 0;
+        foreach ($lignes as $l) {
+            if (!is_array($l)) {
+                ErrorCode(400, 'Règlement ' . $noms[$nature] . ' : ligne invalide');
+            }
+            $pct = $l['pourcentage'] ?? null;
+            if (!is_numeric($pct) || (float) $pct <= 0 || (float) $pct !== (float) (int) $pct) {
+                ErrorCode(400, 'Règlement ' . $noms[$nature] . ' : chaque pourcentage doit être un entier supérieur à 0');
+            }
+            $somme += (int) $pct;
+        }
+        if ($somme !== 100) {
+            ErrorCode(400, 'Règlement ' . $noms[$nature] . " : la somme des pourcentages doit faire 100 (actuellement $somme)");
+        }
+        $cumul = 0;
+        $nb = count($lignes);
+        foreach ($lignes as $k => $l) {
+            $pct = (int) $l['pourcentage'];
+            $montant = ($k === $nb - 1) ? $ttcNature - $cumul : (int) round($ttcNature * $pct / 100);
+            $cumul += $montant;
+            $texte = texteCourt($l['texte'] ?? '', 100, 'Règlement ' . $noms[$nature] . ' : le texte');
+            $res[] = [
+                'no_echeance' => ++$no,
+                'libelle'     => $texte !== '' ? $texte : 'Échéance ' . ($k + 1),
+                'pourcentage' => $pct,
+                'montant'     => $montant,
+                'date_prevue' => '',
+                'base_type'   => $nature,
+            ];
+        }
+    }
+    return $res;
+}
+
 // Texte facultatif court : renvoie la chaîne nettoyée ou refuse la saisie
 function texteCourt($valeur, $max, $nom) {
     if ($valeur === null || $valeur === '') {
@@ -378,6 +457,7 @@ App::route('GET', '/devis/{numero}', function ($numero) {
     $res['taux_tva'] = tauxTvaDocument($devis);
     $res['objet'] = champOptionnel($devis, 'objet');
     $res['recap_detail'] = (int) $devis->recap_detail->value;
+    $res['delai_realisation'] = champOptionnel($devis, 'delai_realisation');
 
     $res['lignes'] = [];
     $l = new LigneDevis();
@@ -398,7 +478,7 @@ App::route('GET', '/devis/{numero}', function ($numero) {
     if ($rows) {
         foreach ($rows as $r) {
             $res['echeances'][] = bienChamps($r, ['no_echeance', 'libelle',
-                'pourcentage', 'montant', 'date_prevue', 'statut']);
+                'pourcentage', 'montant', 'date_prevue', 'statut', 'base_type']);
         }
     }
     echo json_encode($res, JSON_UNESCAPED_UNICODE);
@@ -413,6 +493,10 @@ App::route('POST', '/devis', function () {
     $nouveauClient = $data['client'] ?? null;
     $lignes     = $data['lignes'] ?? [];
     $mode       = $data['mode_paiement'] ?? 'TOTALITE';
+    if (isset($data['conditions'])) {
+        $mode = 'CONDITIONS';   // conditions de vente : règlement par nature
+    }
+    $delai = texteCourt($data['delai_realisation'] ?? '', 100, 'Le délai de réalisation');
     $objet      = $data['objet'] ?? '';   // facultatif
     if (!is_string($objet) || mb_strlen(trim($objet)) > 150 || preg_match('/[\x00-\x1F]/', $objet)) {
         ErrorCode(400, 'L\'objet du devis ne peut pas dépasser 150 caractères');
@@ -440,7 +524,7 @@ App::route('POST', '/devis', function () {
     if (!is_array($lignes) || count($lignes) === 0) {
         ErrorCode(400, 'Un devis doit avoir au moins une ligne');
     }
-    if (!in_array($mode, ['TOTALITE', 'AVANCE', 'ETAPES'], true)) {
+    if (!in_array($mode, ['TOTALITE', 'AVANCE', 'ETAPES', 'CONDITIONS'], true)) {
         ErrorCode(400, 'mode_paiement doit être TOTALITE, AVANCE ou ETAPES');
     }
     $dateValidite = $data['date_validite'] ?? date('Y-m-d', strtotime('+30 days'));
@@ -465,6 +549,7 @@ App::route('POST', '/devis', function () {
     $sections = [];
     $blocsVus = [];
     $numerosSections = [];
+    $totauxNature = [];
     foreach ($lignes as $l) {
         $numerosSections[(int) (is_array($l) ? ($l['section_no'] ?? 1) : 1)] = true;
     }
@@ -572,6 +657,7 @@ App::route('POST', '/devis', function () {
         }
         $totalLigne = (int) round($quantite * $prix);
         $sousTotalHt += $totalLigne;
+        $totauxNature[$sections[$sectionNo]['type']] = ($totauxNature[$sections[$sectionNo]['type']] ?? 0) + $totalLigne;
 
         $lignesCalculees[] = [
             'no_ligne'        => $i,
@@ -612,6 +698,9 @@ App::route('POST', '/devis', function () {
     $ttc = $totaux['total_ttc'];
 
     //  Échéances de paiement
+    if ($mode === 'CONDITIONS') {
+        $echeancesCalculees = echeancesConditions($data['conditions'], $totauxNature, $ttc);
+    } else {
     if ($mode === 'TOTALITE') {
         $echeancesSaisies = [['libelle' => 'Paiement total avant les travaux', 'pourcentage' => 100]];
     } else {
@@ -657,6 +746,7 @@ App::route('POST', '/devis', function () {
             'date_prevue' => $datePrevue,
         ];
     }
+    }
 
     //  Numéro du devis : DEV-ANNEE-001, 002
     $numero = prochainNumero(new Devis(), 'DEV');
@@ -675,6 +765,7 @@ App::route('POST', '/devis', function () {
         $devis->Validate('mode_paiement', $mode);
         $devis->Validate('objet',         $objet);
         $devis->Validate('recap_detail',  (string) $recapDetail);
+        $devis->Validate('delai_realisation', $delai);
         $devis->Validate('total_ht',      (string) $totalHt);
         $devis->Validate('montant_tva',   (string) $tva);
         $devis->Validate('total_ttc',     (string) $ttc);
@@ -709,6 +800,7 @@ App::route('POST', '/devis', function () {
             if ($ec['date_prevue'] !== '') {
                 $ech->Validate('date_prevue', $ec['date_prevue']);
             }
+            $ech->Validate('base_type', $ec['base_type'] ?? '');
             $ech->Validate('statut', 'À payer');
             $ech->Insert();
         }
@@ -826,7 +918,7 @@ App::route('GET', '/factures/{numero}', function ($numero) {
         if ($rows) {
             foreach ($rows as $r) {
                 $ech = bienChamps($r, ['no_echeance', 'libelle', 'pourcentage',
-                    'montant', 'date_prevue', 'statut']);
+                    'montant', 'date_prevue', 'statut', 'base_type']);
                 if ($ech['statut'] !== 'Payée') {
                     $reste += (int) $ech['montant'];
                 }
@@ -1204,6 +1296,7 @@ function echeancesPourPdf($numeroDevis) {
                 'montant'     => (int) $r->montant->value,
                 'date_prevue' => (string) $r->date_prevue->value,
                 'statut'      => (string) $r->statut->value,
+                'base_type'   => (string) $r->base_type->value,
             ];
         }
     }
@@ -1244,6 +1337,7 @@ App::route('GET', '/devis/{numero}/pdf', function ($numero) {
         'statut'         => (string) $devis->statut->value,
         'mode_paiement'  => (string) $devis->mode_paiement->value,
         'objet'          => champOptionnel($devis, 'objet'),
+        'delai_realisation' => champOptionnel($devis, 'delai_realisation'),
         'total_ht'       => (int) $devis->total_ht->value,
         'tva'            => (int) $devis->montant_tva->value,
         'ttc'            => (int) $devis->total_ttc->value,

@@ -123,6 +123,10 @@ table.dtab tr.dt-total td { background: #e1e5ee; font-weight: 700; }
 .note-rouge { color: #be1e1e; font-weight: 700; font-size: 13px; margin: 6px 0 0; }
 table.recap td { padding: 7px 10px; }
 table.recap td.r { white-space: nowrap; }
+.rouge { color: #be1e1e; font-weight: 700; }
+.cond-nature { margin-top: 16px; }
+.cond-nature h3 { margin: 0 0 6px; font-size: 15px; }
+.ligne.cond { grid-template-columns: minmax(0, 1fr) 90px 150px 40px; }
 table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
 .ligne-categorie td { background: #e8edf7 !important; font-weight: 700; }
 .recherche { margin-bottom: 12px; }
@@ -168,6 +172,9 @@ table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
   .ligne-prestation .montant::before { content: 'Total : '; font-weight: 400; color: var(--gris); }
   .ligne-prestation > .btn, .ligne.etape > .btn { justify-self: end; }
   .ligne.etape > .btn { grid-column: 1 / -1; }
+  .ligne.cond { grid-template-columns: 1fr 1fr; background: #f7f9fd; border: 1px solid var(--bord); border-radius: 8px; padding: 10px; gap: 10px; margin-bottom: 10px; }
+  .ligne.cond > .montant { text-align: left; font-weight: 700; align-self: center; }
+  .ligne.cond > .btn { grid-column: 1 / -1; justify-self: end; }
   /* Prestation : désignation, puis U / Qtés / Prix U. sur une ligne, puis total et bouton */
   .ligne.p6 { grid-template-columns: 1fr 1fr 1.7fr; }
   .ligne.p6 > .montant { grid-column: 1 / 3; }
@@ -313,7 +320,9 @@ table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
       'Impayée': 'impayee', 'Payée': 'payee', 'En retard': 'retard', 'À payer': 'apayer' }[statut] || 'ouvert';
     return '<span class="badge ' + cl + '">' + esc(statut) + '</span>';
   }
-  var MODES = { TOTALITE: 'Paiement total', AVANCE: 'Avance, puis solde', ETAPES: 'Paiement par étapes' };
+  var MODES = { TOTALITE: 'Paiement total', AVANCE: 'Avance, puis solde', ETAPES: 'Paiement par étapes', CONDITIONS: 'Conditions de vente' };
+  var NATURES_COURT = { FOURNITURE: 'Fourniture', MO: 'Main d’œuvre', AUTRE: 'Autres prestations' };
+  function libelleEcheance(e) { return (e.base_type && NATURES_COURT[e.base_type] ? NATURES_COURT[e.base_type] + ' — ' : '') + e.libelle; }
 
   //  Navigation 
   function route() {
@@ -503,10 +512,9 @@ table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
     if (lien) F = null;
   });
   function nouveauF() {
-    return { client: '__nouveau__', nom: '', telephone: '', email: '', adresse: '', validite: aujourdhui(30), objet: '', mode: 'TOTALITE', avance: 30,
+    return { client: '__nouveau__', nom: '', telephone: '', email: '', adresse: '', validite: aujourdhui(30), objet: '', mode: 'CONDITIONS', delai: '', conditions: {},
       tva: false, remise: 0,
-      sections: [nouvelleSection()], recapDetail: true,
-      etapes: [{ libelle: 'Démarrage des travaux', pct: 30, date: '' }, { libelle: 'Fin des travaux', pct: 70, date: '' }] };
+      sections: [nouvelleSection()], recapDetail: true };
   }
   function lierBoutonsNouveauDevisClient() {
     document.querySelectorAll('[data-nouveau-devis-client]').forEach(function (bouton) {
@@ -715,6 +723,92 @@ table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
       (si > 0 ? '<label class="case-option" style="margin-top:8px"><input type="checkbox" data-si="' + si + '" data-s="continuer"' + (sec.continuer ? ' checked' : '') + '> Continuer la numérotation de la catégorie précédente</label>' : '') +
       '<div class="total-ligne total-cat"><span data-seclib="' + si + '">' + esc(lib) + '</span><b data-sectot="' + si + '">' + montantOuTiret(total) + '</b></div></section>';
   }
+  // ── Conditions de vente : délai et règlement par nature (fourniture, main d'œuvre, autres) ──
+  var ORDRE_NAT = ['FOURNITURE', 'MO', 'AUTRE'];
+  var TITRES_REGLEMENT = { FOURNITURE: 'Règlement des fournitures', MO: 'Règlement de la main d’œuvre', AUTRE: 'Règlement des autres prestations' };
+  function naturesPresentes() {
+    var vues = {};
+    F.sections.forEach(function (sec) { vues[sec.type] = true; });
+    return ORDRE_NAT.filter(function (n) { return vues[n]; });
+  }
+  function condDe(n) {
+    if (!F.conditions[n]) F.conditions[n] = { mode: 'COMMANDE', lignes: [{ pct: '', texte: '' }] };
+    return F.conditions[n];
+  }
+  // Part TTC de chaque nature chiffrée : même répartition que le serveur (la dernière absorbe l'arrondi)
+  function partsTtc() {
+    var ht = {};
+    structureF().forEach(function (sec) { ht[sec.type] = (ht[sec.type] || 0) + sec.total; });
+    var pay = ORDRE_NAT.filter(function (n) { return ht[n] > 0; }), somme = pay.reduce(function (x, n) { return x + ht[n]; }, 0);
+    var ttc = totauxF().ttc, res = {}, cumul = 0;
+    pay.forEach(function (n, i) {
+      var part = i === pay.length - 1 ? ttc - cumul : Math.round(ttc * ht[n] / somme);
+      cumul += part; res[n] = part;
+    });
+    return res;
+  }
+  function montantsCond(n, part) {
+    var c = condDe(n);
+    if (part === undefined) return c.lignes.map(function () { return undefined; });
+    if (c.mode === 'COMMANDE') return [part];
+    var somme = c.lignes.reduce(function (x, l) { return x + (parseInt(l.pct, 10) || 0); }, 0), cumul = 0;
+    return c.lignes.map(function (l, k) {
+      var m = (k === c.lignes.length - 1 && somme === 100) ? part - cumul : Math.round(part * (parseInt(l.pct, 10) || 0) / 100);
+      cumul += m; return m;
+    });
+  }
+  function soitHtml(m) { return m === undefined ? '—' : nb(m) + ' FCFA'; }
+  function conditionsFormHtml() {
+    var parts = partsTtc();
+    var html = '<div class="card"><h2>Conditions de vente</h2><label for="f_delai">Délai de réalisation des travaux (facultatif)</label>' +
+      '<input id="f_delai" maxlength="100" placeholder="Ex. 15 (quinze) jours" value="' + esc(F.delai) + '">';
+    naturesPresentes().forEach(function (n) {
+      var c = condDe(n), m = montantsCond(n, parts[n]);
+      html += '<div class="cond-nature"><h3>' + TITRES_REGLEMENT[n] + '</h3>' +
+        '<label class="case-option"><input type="radio" name="cm-' + n + '" data-cm="' + n + '" value="COMMANDE"' + (c.mode === 'COMMANDE' ? ' checked' : '') + '> 100 % à la commande</label>' +
+        '<label class="case-option"><input type="radio" name="cm-' + n + '" data-cm="' + n + '" value="PLUSIEURS"' + (c.mode === 'PLUSIEURS' ? ' checked' : '') + '> Plusieurs paiements</label>';
+      if (parts[n] === undefined) html += '<p class="note">Cette partie n’a pas encore de prix : aucun règlement ne sera créé.</p>';
+      if (c.mode === 'COMMANDE') {
+        html += '<p class="note">100 % à la commande, soit : <b data-cmont="' + n + '-0">' + soitHtml(m[0]) + '</b></p>';
+      } else {
+        c.lignes.forEach(function (l, i) {
+          var ref = ' data-cn="' + n + '" data-ci="' + i + '"';
+          html += '<div class="ligne cond"><label class="champ"><span class="lbl">Texte</span><input maxlength="100" placeholder="Ex. acompte démarrage des travaux" value="' + esc(l.texte) + '"' + ref + ' data-ck="texte" aria-label="Texte du règlement"></label>' +
+            '<label class="champ"><span class="lbl">%</span><input type="number" min="1" max="100" step="1" placeholder="%" value="' + esc(l.pct) + '"' + ref + ' data-ck="pct" aria-label="Pourcentage"></label>' +
+            '<div class="montant" data-cmont="' + n + '-' + i + '">' + soitHtml(m[i]) + '</div>' +
+            '<button class="btn sec petit" data-cact="delcond"' + ref + ' title="Retirer la ligne">✕<span class="retirer"> Retirer</span></button></div>';
+        });
+        html += '<div class="actions"><button class="btn sec petit" data-cact="addcond" data-cn="' + n + '">+ Ajouter une ligne</button>' +
+          (n === 'MO' ? ' <button class="btn sec petit" data-cact="modele" data-cn="' + n + '">Modèle 60 / 30 / 10</button>' : '') + '</div>' +
+          '<p class="note">Total : <span class="somme" data-csomme="' + n + '"></span> (doit faire 100 %)</p>';
+      }
+      html += '</div>';
+    });
+    return html + '</div>';
+  }
+  function majConditions() {
+    var parts = partsTtc();
+    naturesPresentes().forEach(function (n) {
+      var c = condDe(n), m = montantsCond(n, parts[n]);
+      m.forEach(function (v, i) { var z = document.querySelector('[data-cmont="' + n + '-' + i + '"]'); if (z) z.innerHTML = soitHtml(v); });
+      var z = document.querySelector('[data-csomme="' + n + '"]');
+      if (z) {
+        var somme = c.lignes.reduce(function (x, l) { return x + (parseInt(l.pct, 10) || 0); }, 0);
+        z.textContent = somme + ' %'; z.className = 'somme ' + (somme === 100 ? 'bon' : 'mauvais');
+      }
+    });
+  }
+  function reglementHtml(echeances, delai) {
+    var lignes = '', vu = {}, premier = true;
+    if (delai) lignes += '<tr><td colspan="2"><b>Réalisation des travaux : ' + esc(delai) + '</b></td></tr>';
+    echeances.forEach(function (e) {
+      var t = '';
+      if (!vu[e.base_type]) { vu[e.base_type] = true; t = (premier ? 'Conditions de règlement : ' : '') + (NATURES_COURT[e.base_type] || '') + ' '; }
+      premier = false;
+      lignes += '<tr><td>' + esc(t + e.pourcentage + ' % ' + e.libelle + ' soit :') + '</td><td class="r rouge">' + nb(e.montant) + ' FCFA</td></tr>';
+    });
+    return '<div class="tablewrap"><table class="recap"><tbody>' + lignes + '</tbody></table></div>';
+  }
   function formDevis() {
     if (!F) F = nouveauF();
     var choixClient = F.client === '__nouveau__'
@@ -727,30 +821,13 @@ table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
         '<div><label>Adresse</label><input id="f_adr" data-client="adresse" maxlength="150" value="' + esc(F.adresse) + '"></div></div>'
       : (F.client ? historiqueClientHtml(F.client) : '');
     var categories = F.sections.map(sectionHtml).join('');
-    var t = totauxF(), ech = '';
-    if (F.mode === 'TOTALITE') {
-      ech = '<p class="note">Un seul versement de 100 % avant les travaux.</p>';
-    } else if (F.mode === 'AVANCE') {
-      var a = Math.round(t.ttc * (parseFloat(F.avance) || 0) / 100);
-      ech = '<div class="grid"><div><label>Avance à la commande (%)</label><input type="number" min="1" max="99" step="1" id="avance" value="' + esc(F.avance) + '"></div></div>' +
-        '<p class="note" id="aperAvance">' + avanceTexte(t.ttc) + '</p>';
-    } else {
-      ech = F.etapes.map(function (e, i) {
-        return '<div class="ligne etape"><label class="champ"><span class="lbl">Libellé de l\'étape</span><input placeholder="Libellé (ex. Gros œuvre)" value="' + esc(e.libelle) + '" data-e="' + i + '" data-k="libelle"></label>' +
-          '<label class="champ"><span class="lbl">Pourcentage (%)</span><input type="number" min="1" max="99" step="1" value="' + esc(e.pct) + '" data-e="' + i + '" data-k="pct" aria-label="Pourcentage"></label>' +
-          '<label class="champ"><span class="lbl">Date prévue (facultatif)</span><input type="date" value="' + esc(e.date) + '" data-e="' + i + '" data-k="date" aria-label="Date prévue (facultatif)"></label>' +
-          '<button class="btn sec petit" data-dele="' + i + '" title="Retirer l\'étape">✕<span class="retirer"> Retirer</span></button></div>';
-      }).join('') + '<div class="actions"><button class="btn sec petit" id="addEtape">+ Ajouter une étape</button></div>' +
-        '<p class="note">Pourcentage total : <span class="somme" id="sommeEtapes"></span> (doit faire 100 %)</p>';
-    }
+    var t = totauxF();
     app.innerHTML =
       '<div class="entete"><h1>Nouveau devis</h1><a class="btn sec" href="#/devis">Annuler</a></div><div id="err"></div>' +
       '<div class="card"><h2>Informations</h2>' + choixClient + '<div class="grid">' +
       '<div><label for="f_objet">Objet du devis (facultatif)</label><input id="f_objet" maxlength="150" placeholder="Ex. : Installation électrique du bureau" value="' + esc(F.objet) + '"></div>' +
       '<div><label>Valable jusqu\'au</label><input type="date" id="f_valid" value="' + esc(F.validite) + '"></div>' +
-      '<div><label>Mode de paiement</label><select id="f_mode">' + Object.keys(MODES).map(function (k) {
-        return '<option value="' + k + '"' + (F.mode === k ? ' selected' : '') + '>' + esc(MODES[k]) + '</option>';
-      }).join('') + '</select></div></div>' + nouveauClient + '</div>' +
+      '</div>' + nouveauClient + '</div>' +
       '<div class="card"><h2>Détail des travaux</h2><datalist id="categoriesDevis">' + Object.keys(servicesParCategorie).map(function (c) { return '<option value="' + esc(c) + '"></option>'; }).join('') + '</datalist>' +
       categories + '<div class="actions"><button class="btn sec petit" id="addCategorie">+ Nouvelle catégorie</button></div></div>' +
       '<div class="card"><h2>Devis récapitulatif</h2>' +
@@ -759,7 +836,7 @@ table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
       '<div><label for="f_remise">Remise globale (%)</label><input id="f_remise" type="number" min="0" max="100" step="1" value="' + esc(F.remise) + '"><span class="note">Déduite du HT avant calcul de la TVA.</span></div></div>' +
       '<div class="totaux" id="totaux">' + totauxHtml(t) + '</div>' +
       '<p class="note">  </p></div>' +
-      '<div class="card"><h2>Échéancier de paiement</h2>' + ech + '</div>' +
+      conditionsFormHtml() +
       '<div class="actions"><button class="btn ok" id="f_ok">Créer le devis</button></div>';
     liaisonsForm();
   }
@@ -791,10 +868,6 @@ table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
     }
     return html + '<div class="ttc"><span>TOTAL TTC</span><span>' + fmt(doc.total_ttc) + '</span></div>';
   }
-  function avanceTexte(ttc) {
-    var pct = parseFloat(F.avance) || 0, a = Math.round(ttc * pct / 100);
-    return 'Avance : ' + fmt(a) + ' (' + pct + ' %) · Solde à la livraison : ' + fmt(ttc - a) + ' (' + (100 - pct) + ' %)';
-  }
   function historiqueClientHtml(code) {
     var devis = S.devis.filter(function (d) { return d.code_client === code; }).slice(-3).reverse();
     var factures = S.factures.filter(function (f) { return f.code_client === code; }).slice(-3).reverse();
@@ -805,10 +878,6 @@ table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
       return '<li><a href="#/factures/' + encodeURIComponent(f.numero) + '">' + esc(f.numero) + '</a> — facture, ' + fmt(f.total_ttc) + '</li>';
     })).join('');
     return '<div class="note">Historique récent :<ul>' + lignes + '</ul><a href="#/clients/' + encodeURIComponent(code) + '">Voir tout l’historique</a></div>';
-  }
-  function majEtapes() {
-    var s = F.etapes.reduce(function (x, e) { return x + (parseInt(e.pct, 10) || 0); }, 0), z = document.getElementById('sommeEtapes');
-    if (z) { z.textContent = s + ' %'; z.className = 'somme ' + (s === 100 ? 'bon' : 'mauvais'); }
   }
   function majTotaux() {
     var t = totauxF(), st = structureF();
@@ -830,12 +899,11 @@ table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
       if (champ && !sec.libelleManuel && document.activeElement !== champ) champ.value = st[si].libelle;
     });
     var r = document.getElementById('recap'); if (r) r.innerHTML = recapHtml(st);
-    var a = document.getElementById('aperAvance'); if (a) a.textContent = avanceTexte(t.ttc);
+    majConditions();
   }
   function liaisonsForm() {
     document.getElementById('f_objet').oninput = function () { F.objet = this.value; };
     document.getElementById('f_valid').onchange = function () { F.validite = this.value; };
-    document.getElementById('f_mode').onchange = function () { F.mode = this.value; formDevis(); };
     document.getElementById('f_tva').onchange = function () { F.tva = this.checked; majTotaux(); };
     document.getElementById('f_remise').oninput = function () { F.remise = this.value; majTotaux(); };
     document.querySelectorAll('[data-client]').forEach(function (el) {
@@ -847,6 +915,7 @@ table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
         sec[k] = el.type === 'checkbox' ? el.checked : el.value;
         if (k === 'libelle') sec.libelleManuel = String(el.value).trim() !== '';
         if (k === 'type' && !sec.libelleManuel) sec.libelle = '';
+        if (k === 'type') { formDevis(); return; }
         majTotaux();
       });
     });
@@ -891,17 +960,26 @@ table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
       };
     });
     document.getElementById('addCategorie').onclick = function () { F.sections.push(nouvelleSection()); formDevis(); };
-    var av = document.getElementById('avance');
-    if (av) av.oninput = function () { F.avance = av.value; majTotaux(); };
-    document.querySelectorAll('[data-e]').forEach(function (el) {
-      el.addEventListener('input', function () { F.etapes[+el.getAttribute('data-e')][el.getAttribute('data-k')] = el.value; majEtapes(); });
+    var dl = document.getElementById('f_delai'); if (dl) dl.oninput = function () { F.delai = dl.value; };
+    document.querySelectorAll('[data-cm]').forEach(function (r) {
+      r.addEventListener('change', function () { condDe(r.getAttribute('data-cm')).mode = r.value; formDevis(); });
     });
-    document.querySelectorAll('[data-dele]').forEach(function (b) {
-      b.onclick = function () { F.etapes.splice(+b.getAttribute('data-dele'), 1); formDevis(); };
+    document.querySelectorAll('[data-ck]').forEach(function (el) {
+      el.addEventListener('input', function () {
+        condDe(el.getAttribute('data-cn')).lignes[+el.getAttribute('data-ci')][el.getAttribute('data-ck')] = el.value;
+        majConditions();
+      });
     });
-    var ae = document.getElementById('addEtape');
-    if (ae) ae.onclick = function () { F.etapes.push({ libelle: '', pct: '', date: '' }); formDevis(); };
-    majEtapes();
+    document.querySelectorAll('[data-cact]').forEach(function (b) {
+      b.onclick = function () {
+        var a = b.getAttribute('data-cact'), c = condDe(b.getAttribute('data-cn'));
+        if (a === 'addcond') c.lignes.push({ pct: '', texte: '' });
+        else if (a === 'delcond') { c.lignes.splice(+b.getAttribute('data-ci'), 1); if (!c.lignes.length) c.lignes.push({ pct: '', texte: '' }); }
+        else if (a === 'modele') c.lignes = [{ pct: 60, texte: 'acompte démarrage des travaux' }, { pct: 30, texte: 'acompte fin travaux tubage' }, { pct: 10, texte: 'acompte fin travaux' }];
+        formDevis();
+      };
+    });
+    majConditions();
     document.getElementById('f_ok').onclick = envoyerDevis;
   }
   function envoyerDevis() {
@@ -963,23 +1041,21 @@ table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
     } else {
       corps.code_client = F.client;
     }
-    if (F.mode === 'AVANCE') {
-      var a = parseInt(F.avance, 10);
-      if (!(a >= 1 && a <= 99)) return erreur('L\'avance doit être comprise entre 1 et 99 %.');
-      corps.echeances = [{ libelle: 'Avance à la commande', pourcentage: a }, { libelle: 'Solde à la livraison', pourcentage: 100 - a }];
-    } else if (F.mode === 'ETAPES') {
-      var somme = 0;
-      if (F.etapes.length < 2) return erreur('Le paiement par étapes demande au moins 2 étapes.');
-      corps.echeances = [];
-      for (var j = 0; j < F.etapes.length; j++) {
-        var e = F.etapes[j], p = parseInt(e.pct, 10);
-        if (!e.libelle.trim() || !(p >= 1)) return erreur('Chaque étape doit avoir un libellé et un pourcentage supérieur à 0.');
-        somme += p;
-        var o = { libelle: e.libelle.trim(), pourcentage: p };
-        if (e.date) o.date_prevue = e.date;
-        corps.echeances.push(o);
+    // Conditions de vente : un règlement par nature présente dans le devis
+    corps.delai_realisation = F.delai.trim();
+    corps.conditions = [];
+    var natures = naturesPresentes();
+    for (var ni = 0; ni < natures.length; ni++) {
+      var nat = natures[ni], c = condDe(nat), qui = TITRES_REGLEMENT[nat].toLowerCase();
+      if (c.mode === 'COMMANDE') { corps.conditions.push({ nature: nat, lignes: [{ pourcentage: 100, texte: 'à la commande' }] }); continue; }
+      var somme = 0, ls = [];
+      for (var j = 0; j < c.lignes.length; j++) {
+        var p = Number(c.lignes[j].pct);
+        if (!Number.isInteger(p) || p < 1) return erreur(qui.charAt(0).toUpperCase() + qui.slice(1) + ' : chaque ligne doit avoir un pourcentage entier supérieur à 0.');
+        somme += p; ls.push({ pourcentage: p, texte: c.lignes[j].texte.trim() });
       }
-      if (somme !== 100) return erreur('La somme des pourcentages doit faire 100 % (actuellement ' + somme + ' %).');
+      if (somme !== 100) return erreur(qui.charAt(0).toUpperCase() + qui.slice(1) + ' : la somme des pourcentages doit faire 100 % (actuellement ' + somme + ' %).');
+      corps.conditions.push({ nature: nat, lignes: ls });
     }
     var bouton = document.getElementById('f_ok'); bouton.disabled = true;
     api('POST', '/devis', corps).then(function (r) {
@@ -997,7 +1073,7 @@ table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
       var facture = S.factures.find(function (f) { return f.numero_devis === d.numero; });
       var secs = structureLignes(d.lignes);
       var ech = d.echeances.map(function (e) {
-        return '<tr><td class="c">' + e.no_echeance + '</td><td>' + esc(e.libelle) + '</td><td class="c">' + e.pourcentage + ' %</td><td class="r">' +
+        return '<tr><td class="c">' + e.no_echeance + '</td><td>' + esc(libelleEcheance(e)) + '</td><td class="c">' + e.pourcentage + ' %</td><td class="r">' +
           fmt(e.montant) + '</td><td class="c">' + date(e.date_prevue) + '</td></tr>';
       }).join('');
       var actions = '<a class="btn sec" target="_blank" rel="noopener" href="' + BASE + '/devis/' + encodeURIComponent(d.numero) + '/pdf">Imprimer le PDF</a>';
@@ -1021,7 +1097,9 @@ table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
         '<div class="card"><h2>Détail des travaux</h2>' + tableauxHtml(secs) + '</div>' +
         '<div class="card"><h2>Devis récapitulatif</h2>' + recapHtml(secs) +
         '<div class="totaux" style="margin-top:12px">' + totauxDocumentHtml(d) + '</div></div>' +
-        '<div class="card"><h2>Échéancier de paiement</h2><div class="tablewrap"><table><thead><tr><th class="c">N°</th><th>Libellé</th><th class="c">%</th><th class="r">Montant</th><th class="c">Date prévue</th></tr></thead><tbody>' + ech + '</tbody></table></div></div>' +
+        (d.mode_paiement === 'CONDITIONS'
+          ? '<div class="card"><h2>Conditions de vente</h2>' + reglementHtml(d.echeances, d.delai_realisation) + '</div>'
+          : '<div class="card"><h2>Échéancier de paiement</h2><div class="tablewrap"><table><thead><tr><th class="c">N°</th><th>Libellé</th><th class="c">%</th><th class="r">Montant</th><th class="c">Date prévue</th></tr></thead><tbody>' + ech + '</tbody></table></div></div>') +
         blocFacture;
       document.querySelectorAll('[data-st]').forEach(function (b) {
         b.onclick = function () {
@@ -1058,12 +1136,12 @@ table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
       var secs = structureLignes(f.lignes);
       var ech = f.echeances.map(function (e) {
         var action = e.statut === 'Payée' ? '' : '<button class="btn ok petit" data-pay="' + e.no_echeance + '">Enregistrer le paiement</button>';
-        return '<tr><td class="c">' + e.no_echeance + '</td><td>' + esc(e.libelle) + '</td><td class="c">' + e.pourcentage + ' %</td><td class="r">' +
+        return '<tr><td class="c">' + e.no_echeance + '</td><td>' + esc(libelleEcheance(e)) + '</td><td class="c">' + e.pourcentage + ' %</td><td class="r">' +
           fmt(e.montant) + '</td><td class="c">' + badge(e.statut) + '</td><td class="c">' + action + '</td></tr>';
       }).join('');
       var historique = (f.paiements || []).map(function (p) {
         var e = f.echeances.filter(function (x) { return String(x.no_echeance) === String(p.no_echeance); })[0];
-        return '<tr><td>' + date(p.date_paiement) + '</td><td>' + esc(e ? e.libelle : p.no_echeance) + '</td><td class="r">' + fmt(p.montant) +
+        return '<tr><td>' + date(p.date_paiement) + '</td><td>' + esc(e ? libelleEcheance(e) : p.no_echeance) + '</td><td class="r">' + fmt(p.montant) +
           '</td><td>' + esc(p.moyen) + '</td><td>' + esc(p.reference || '—') + '</td><td>' + esc(p.saisi_par) + '</td></tr>';
       }).join('');
       app.innerHTML =
