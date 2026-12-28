@@ -360,9 +360,10 @@ class BienPdf extends FPDF
         $xM = $xP + $cols[4];
         $y = $y0;
         $groupes = [];
+        $fusionPartielleFin = -1;
         $this->couleurTrait([120, 128, 150]);
         $this->SetLineWidth(0.2);
-        foreach ($rangs as $r) {
+        foreach ($rangs as $indexRang => $r) {
             $h = $r['h'];
             if ($r['kind'] === 'titre') {
                 $this->couleurFond([255, 255, 255]);
@@ -386,10 +387,37 @@ class BienPdf extends FPDF
                     $this->Cell($cols[1] - 4, 4.6, $t, 0, 0, 'L');
                 }
                 if (!$fusion) {
-                    foreach ([[$xU, 2], [$xQ, 3], [$xP, 4], [$xM, 5]] as $c) {
-                        $this->Rect($c[0], $y, $cols[$c[1]], $h);
+                    $sansPrix = $etat['ens'] !== null && $r['kind'] === 'ligne' && $r['l'] !== null && $r['l']['total'] <= 0;
+                    if ($sansPrix) {
+                        if ($indexRang > $fusionPartielleFin) {
+                            $fin = $indexRang;
+                            $hauteurFusion = $h;
+                            for ($j = $indexRang + 1; $j < count($rangs); $j++) {
+                                $suivant = $rangs[$j];
+                                if ($suivant['kind'] !== 'ligne' || $suivant['l'] === null || $suivant['l']['total'] > 0) break;
+                                $fin = $j;
+                                $hauteurFusion += $suivant['h'];
+                            }
+                            $fusionPartielleFin = $fin;
+                            foreach ([[$xU, 2], [$xQ, 3], [$xP, 4], [$xM, 5]] as $c) {
+                                $this->Rect($c[0], $y, $cols[$c[1]], $hauteurFusion);
+                            }
+                            if (empty($etat['fusionPartielleDessinee'])) {
+                                $etat['fusionPartielleDessinee'] = true;
+                                $this->SetFont('Helvetica', 'B', 9);
+                                $this->SetXY($xU, $y + $hauteurFusion / 2 - 2.3);
+                                $this->Cell($cols[2], 4.6, 'ens', 0, 0, 'C');
+                                $this->Cell($cols[3], 4.6, '1', 0, 0, 'C');
+                                $this->Cell($cols[4], 4.6, pdfNombre($etat['ens']['prix']), 0, 0, 'C');
+                                $this->Cell($cols[5], 4.6, pdfNombre($etat['ens']['total']), 0, 0, 'C');
+                            }
+                        }
+                    } else {
+                        foreach ([[$xU, 2], [$xQ, 3], [$xP, 4], [$xM, 5]] as $c) {
+                            $this->Rect($c[0], $y, $cols[$c[1]], $h);
+                        }
                     }
-                    if ($r['kind'] === 'ligne' && $r['l'] !== null && $r['l']['total'] > 0) {
+                    if (!$sansPrix && $r['kind'] === 'ligne' && $r['l'] !== null && $r['l']['total'] > 0) {
                         $this->SetFont('Helvetica', '', 9);
                         $this->SetXY($xU, $y + 1.2);
                         $this->Cell($cols[2], 4.6, $r['l']['unite'], 0, 0, 'C');
@@ -439,9 +467,8 @@ class BienPdf extends FPDF
                     $this->SetXY($xU, $yc);
                     $this->Cell($cols[2], 4.6, 'ens', 0, 0, 'C');
                     $this->Cell($cols[3], 4.6, '1', 0, 0, 'C');
-                    $this->Cell($cols[4] - 2, 4.6, pdfNombre($etat['ens']['prix']), 0, 0, 'R');
-                    $this->Cell(2, 4.6, '', 0, 0);
-                    $this->Cell($cols[5] - 2, 4.6, pdfNombre($etat['ens']['total']), 0, 0, 'R');
+                    $this->Cell($cols[4], 4.6, pdfNombre($etat['ens']['prix']), 0, 0, 'C');
+                    $this->Cell($cols[5], 4.6, pdfNombre($etat['ens']['total']), 0, 0, 'C');
                 }
             }
         }
@@ -535,18 +562,13 @@ class BienPdf extends FPDF
                         $rangs[] = ['kind' => 'ligne', 'h' => max(6.5, 4.6 * count($t) + 2.5), 'txt' => $t, 'g' => $numero, 'num' => $numero, 'l' => $l];
                     }
                 }
-                if ($ens !== null && $prixees) {   // cas mixte : le montant global ferme la désignation
-                    $this->SetFont('Helvetica', '', 9);
-                    $rangs[] = ['kind' => 'ligne', 'h' => 6.5, 'txt' => ['Montant pour l\'ensemble des autres prestations'], 'g' => $numero, 'num' => $numero,
-                        'l' => ['total' => $ens['total'], 'unite' => 'ens', 'quantite' => 1, 'prix' => $ens['prix']]];
-                }
                 // Mise en pages : on ne coupe une désignation que si elle dépasse une page
                 $hauteurTotale = array_sum(array_column($rangs, 'h'));
                 if ($this->GetY() + $hauteurTotale > $this->PageBreakTrigger && $hauteurTotale <= $this->PageBreakTrigger - 45) {
                     $this->AddPage();
                     $this->enteteTableau($cols, $titres, $alignes);
                 }
-                $etat = ['numeroDessine' => [], 'fusionDessinee' => false, 'ens' => $ens !== null ? ['prix' => $ens['prix'], 'total' => $ens['total']] : null];
+                $etat = ['numeroDessine' => [], 'fusionDessinee' => false, 'fusionPartielleDessinee' => false, 'ens' => $ens !== null ? ['prix' => $ens['prix'], 'total' => $ens['total']] : null];
                 $segment = [];
                 $yDebut = $this->GetY();
                 $hSeg = 0;

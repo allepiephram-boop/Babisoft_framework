@@ -195,6 +195,14 @@ table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
   .dt-ligne .p { grid-column: 3; text-align: left; }
   .dt-ligne .p::before { content: '× '; }
   .dt-ligne .m { grid-column: 4; font-weight: 700; }
+  .dt-fusion-mobile { display: block; padding: 10px 12px; }
+  .dt-fusion-intitule { font-weight: 700; margin-bottom: 5px; }
+  .dt-fusion-liste { display: grid; gap: 3px; margin-bottom: 8px; }
+  .dt-fusion-prestation { border-top: 1px solid #eef1f7; padding-top: 4px; }
+  .dt-fusion-valeurs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; border-top: 1px solid var(--bord); padding-top: 8px; text-align: center; }
+  .dt-fusion-valeurs > span { min-width: 0; display: grid; gap: 2px; }
+  .dt-fusion-valeurs small { color: var(--gris); font-size: 10px; }
+  .dt-fusion-valeurs strong { font-size: 12px; overflow-wrap: anywhere; }
   .dt-bloc .n { display: block; grid-column: 1; text-align: left; }
   .dt-bloc { grid-template-columns: 28px 1fr; }
   .dt-bloc .d { grid-column: 2; }
@@ -633,17 +641,28 @@ table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
       sec.blocs.forEach(function (b) {
         var prixees = b.groupes.some(function (g) { return g.lignes.some(function (l) { return Number(l.total_ligne) > 0; }); });
         var fusion = !!b.ens && !prixees, fait = false, rangs = 0;
+        var fusionPartielleAffichee = false, prestationsSansPrixTel = [];
         b.groupes.forEach(function (g) { rangs += (g.titre ? 1 : 0) + g.lignes.length; });
         var titre = esc(b.titre || 'Prestations');
         pc += '<tr class="dt-bloc"><td></td><td colspan="5" class="c">' + titre + '</td></tr>';
         tel += '<div class="dt-ligne dt-bloc"><span class="n"></span><span class="d">' + titre + '</span></div>';
         if (fusion) tel += '<div class="dt-ligne"><span class="d">Montant pour l’ensemble (ens × 1)</span><span class="m">' + nb(b.ens.total_ligne) + '</span></div>';
-        function droite(l) {
+        if (fusion) tel += '<div class="dt-ligne"><span class="d">Montant pour l’ensemble (ens × 1)</span><span class="m">' + nb(b.ens.total_ligne) + '</span></div>';
+        function droite(l, lignesGroupe, indexLigne) {
           if (fusion) {
             if (fait) return '';
             fait = true;
             var r = ' rowspan="' + Math.max(rangs, 1) + '"';
             return '<td class="c fus"' + r + '>ens</td><td class="c fus"' + r + '>1</td><td class="r fus"' + r + '>' + nb(b.ens.prix_unitaire) + '</td><td class="r fus"' + r + '>' + nb(b.ens.total_ligne) + '</td>';
+          }
+          if (b.ens && l && !(Number(l.total_ligne) > 0)) {
+            if (indexLigne > 0 && !(Number(lignesGroupe[indexLigne - 1].total_ligne) > 0)) return '';
+            var fin = indexLigne;
+            while (fin + 1 < lignesGroupe.length && !(Number(lignesGroupe[fin + 1].total_ligne) > 0)) fin++;
+            var rPartiel = ' rowspan="' + (fin - indexLigne + 1) + '"';
+            var afficherMontant = !fusionPartielleAffichee;
+            fusionPartielleAffichee = true;
+            return '<td class="c fus"' + rPartiel + '>' + (afficherMontant ? 'ens' : '') + '</td><td class="c fus"' + rPartiel + '>' + (afficherMontant ? '1' : '') + '</td><td class="c fus"' + rPartiel + '>' + (afficherMontant ? nb(b.ens.prix_unitaire) : '') + '</td><td class="c fus"' + rPartiel + '>' + (afficherMontant ? nb(b.ens.total_ligne) : '') + '</td>';
           }
           var t = l ? Number(l.total_ligne) || 0 : 0;
           return '<td class="c">' + (t ? esc(l.unite || '') : '') + '</td><td class="c">' + (t ? qte(l.quantite) : '') + '</td><td class="r">' + (t ? nb(l.prix_unitaire) : '') + '</td><td class="r">' + (t ? nb(t) : '') + '</td>';
@@ -656,16 +675,23 @@ table.recap tr.total-cat td { background: #e1e5ee; font-weight: 700; }
             pc += '<tr class="dt-sous">' + num() + '<td class="d">' + esc(g.titre) + '</td>' + droite(null) + '</tr>';
             tel += '<div class="dt-ligne dt-sous"><span class="n">' + numero + '</span><span class="d">' + esc(g.titre) + '</span></div>';
           }
-          g.lignes.forEach(function (l) {
+          g.lignes.forEach(function (l, li) {
             var t = Number(l.total_ligne) || 0;
-            pc += '<tr>' + num() + '<td class="d">' + esc(l.designation) + '</td>' + droite(l) + '</tr>';
-            tel += '<div class="dt-ligne"><span class="d">' + esc(l.designation) + '</span>' + (t ? '<span class="u">' + esc(l.unite || '') + '</span><span class="q">' + qte(l.quantite) +
-              '</span><span class="p">' + nb(l.prix_unitaire) + '</span><span class="m">' + nb(t) + '</span>' : '') + '</div>';
+            pc += '<tr>' + num() + '<td class="d">' + esc(l.designation) + '</td>' + droite(l, g.lignes, li) + '</tr>';
+            if (b.ens && !t) {
+              prestationsSansPrixTel.push(esc(l.designation));
+            } else if (t) {
+              tel += '<div class="dt-ligne"><span class="d">' + esc(l.designation) + '</span><span class="u">' + esc(l.unite || '') + '</span><span class="q">' + qte(l.quantite) +
+                '</span><span class="p">' + nb(l.prix_unitaire) + '</span><span class="m">' + nb(t) + '</span></div>';
+            } else {
+              tel += '<div class="dt-ligne"><span class="d">' + esc(l.designation) + '</span></div>';
+            }
           });
         });
-        if (b.ens && prixees) {   // cas mixte : le montant global ferme la désignation
-          pc += '<tr><td></td><td class="d">Montant pour l’ensemble des autres prestations</td><td class="c">ens</td><td class="c">1</td><td class="r">' + nb(b.ens.prix_unitaire) + '</td><td class="r">' + nb(b.ens.total_ligne) + '</td></tr>';
-          tel += '<div class="dt-ligne"><span class="d">Montant pour l’ensemble des autres prestations</span><span class="m">' + nb(b.ens.total_ligne) + '</span></div>';
+        if (b.ens && prestationsSansPrixTel.length) {
+          tel += '<div class="dt-ligne dt-fusion-mobile"><div class="dt-fusion-intitule">Prestations comprises dans le forfait</div>' +
+            '<div class="dt-fusion-liste">' + prestationsSansPrixTel.map(function (designation) { return '<div class="dt-fusion-prestation">' + designation + '</div>'; }).join('') + '</div>' +
+            '<div class="dt-fusion-valeurs"><span><small>Unité / Qté</small><strong>ens × 1</strong></span><span><small>Prix U.</small><strong>' + nb(b.ens.prix_unitaire) + '</strong></span><span><small>Montant</small><strong>' + nb(b.ens.total_ligne) + '</strong></span></div></div>';
         }
       });
       var lib = esc(sec.libelle || 'Total'), tot = sec.total > 0 ? nb(sec.total) : '—';
