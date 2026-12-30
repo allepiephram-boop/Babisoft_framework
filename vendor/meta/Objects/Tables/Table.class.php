@@ -17,6 +17,8 @@
         private $_rangeSetted = false;
 
         private $_filter='';
+        private $_tenantScoped = false;
+        private static $_tenantCode = null;
 
 
 
@@ -45,6 +47,31 @@
 
             
 
+        }
+
+        public static function setTenantCode(?string $tenantCode){
+            self::$_tenantCode = $tenantCode !== null ? trim($tenantCode) : null;
+        }
+
+        public static function getTenantCode(){
+            return self::$_tenantCode;
+        }
+
+        public function enableTenantScope(){
+            if (!isset($this->_fields['Tenant_code'])) {
+                Error('La table '.$this->_name.' doit définir Tenant_code pour être isolée par entreprise');
+            }
+            $this->_tenantScoped = true;
+        }
+
+        private function tenantSqlCondition(){
+            if (!$this->_tenantScoped) {
+                return '';
+            }
+            if (self::$_tenantCode === null || self::$_tenantCode === '') {
+                return ' AND 1=0';
+            }
+            return ' AND `Tenant_code` = '.db->getConnect()->quote(self::$_tenantCode);
         }
         
         public function field($id, $name, $type, $tableRelation = null, $editable = true, $enabled = true, $onValidate = null, $onLookup = null, $caption = null, $visible=true, $options=null){
@@ -304,6 +331,14 @@
         }
         
         public function Insert($trigger=true){
+            if ($this->_tenantScoped) {
+                if (self::$_tenantCode !== null && self::$_tenantCode !== '') {
+                    $this->_fields['Tenant_code']->_value = self::$_tenantCode;
+                }
+                if (IsNullOrEmptyString($this->_fields['Tenant_code']->_value)) {
+                    Error('Tenant obligatoire pour créer un enregistrement dans '.$this->_name);
+                }
+            }
             $this->loadTable();
             $stringKey = '';
             $slug = md5(uniqid(rand(), true));
@@ -358,6 +393,12 @@
         
         public function Modify($trigger=true)
         {
+            if ($this->_tenantScoped) {
+                if (self::$_tenantCode === null || self::$_tenantCode === '') {
+                    Error('Tenant requis pour modifier un enregistrement dans '.$this->_name);
+                }
+                $this->_fields['Tenant_code']->_value = self::$_tenantCode;
+            }
             $stringKey = '';            
             $slug = md5(uniqid(rand(), true));
             if (!empty($this->_keys)) {
@@ -533,6 +574,9 @@
                 $query .= '`'.$field->_name.'` '.$field->_type.',';
             }
             $query .= 'PRIMARY KEY(`Id_slug`), UNIQUE(';
+            if ($this->_tenantScoped) {
+                $query .= '`Tenant_code`,';
+            }
             foreach ($this->_keys as $key) {
                 $query .= '`'.$key->_name.'`,';
             }
@@ -543,9 +587,13 @@
         }
 
         public function MySQL_UpdateSchema(){
+            $existantes = [];
+            foreach (db->getResult('SHOW COLUMNS FROM `'.$this->_name.'`') ?: [] as $colonne) {
+                $existantes[$colonne['Field']] = true;
+            }
             $columns = [];
             foreach ($this->_fields as $field) {
-                if(!db->column_exist($this->_name, $field->_name))
+                if (!isset($existantes[$field->_name]))
                     $columns[] = 'ADD COLUMN `'.$field->_name.'` '.$field->_type;
             }
             if (!$columns) {
@@ -593,7 +641,7 @@
         }
 
         public function MySQL_SelectQuery($details=""){
-            $query = 'SELECT * FROM `'.$this->_name.'` WHERE (`deleted_at` IS NULL OR `deleted_at` = "0000-00-00 00:00:00") '.$this->_filter.' ORDER BY '.$this->_current_keys.'`Id_Incr` ASC '.$details;
+            $query = 'SELECT * FROM `'.$this->_name.'` WHERE (`deleted_at` IS NULL OR `deleted_at` = "0000-00-00 00:00:00") '.$this->_filter.$this->tenantSqlCondition().' ORDER BY '.$this->_current_keys.'`Id_Incr` ASC '.$details;
 
             return $query;
         }
@@ -604,7 +652,7 @@
             foreach ($this->_keys as $key) {
                 $query .= $key->_name.'="'.$key->_value.'" AND ';
             }
-            $query = substr($query, 0,strlen($query)-4). ';';
+            $query = substr($query, 0,strlen($query)-4).$this->tenantSqlCondition().';';
 
             return $query;
         }
@@ -628,7 +676,7 @@
             foreach ($this->_keys as $key) {
                 $query .= $key->_name.'="'.$key->_value.'" AND ';
             }
-            $query = substr($query, 0,strlen($query)-4). ';';
+            $query = substr($query, 0,strlen($query)-4).$this->tenantSqlCondition().';';
 
             return $query;
         }

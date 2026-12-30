@@ -42,7 +42,7 @@ if (!$securityEnabled) {
     header('X-XSS-Protection: 1; mode=block');
     // CORS avec credentials : on utilise l'origine de la requête (pas de wildcard *)
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-    if ($origin !== '') {
+    if ($origin !== '') { 
         header("Access-Control-Allow-Origin: $origin");
         header("Access-Control-Allow-Credentials: true");
     }

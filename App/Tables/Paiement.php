@@ -14,6 +14,8 @@ class Paiement extends Table {
         $this->field(6, 'moyen', FieldType::text(20), caption:'Moyen');
         $this->field(7, 'reference', FieldType::text(60), caption:'Référence');
         $this->field(8, 'saisi_par', FieldType::text(100), caption:'Saisi par');
+        $this->field(9, 'Tenant_code', FieldType::text(50), caption:'Entreprise');
+        $this->enableTenantScope();
 
         $this->Keys('numero_devis', 'no_echeance');
     }

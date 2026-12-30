@@ -21,6 +21,9 @@
                 $this->field(14, 'Ville',       FieldType::text(50),  caption:'Ville');
                 $this->field(15, 'Pays',        FieldType::text(50),  caption:'Pays');
                 $this->field(16, 'Tenant_code', FieldType::text(50),  caption:'Tenant');
+                $this->field(17, 'Site',         FieldType::text(120), caption:'Site internet');
+                $this->field(18, 'Slogan',       FieldType::text(160), caption:'Slogan');
+                $this->enableTenantScope();
 
                 $this->Keys('Code');
             }

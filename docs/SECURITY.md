@@ -30,6 +30,18 @@
 ✅ **Rate limiting** : Protection contre les attaques par déni de service
 ✅ **Logging de sécurité** : Enregistrement des événements de sécurité
 
+### Isolation par entreprise
+
+Les données métier (clients, produits, devis, factures, lignes, échéances et paiements) sont filtrées par le `Tenant_code` du compte connecté. Ce code est déterminé côté serveur ; une valeur envoyée par le navigateur ne peut pas changer le tenant courant. Les identifiants métier sont uniques au sein d'une entreprise, pas globalement.
+
+Pour une base existante, prévisualisez d'abord les lignes et archives concernées :
+
+```bash
+php bin/migrate_multitenancy.php --dry-run
+```
+
+La migration autorisée archive les anciennes données métier dans des tables `archive_...`, puis vide les tables actives afin que les entreprises commencent sans les données de test. Les utilisateurs et réglages d'entreprise sont conservés. Une fois terminée, la migration est marquée dans `application_migrations` et une nouvelle exécution ne purge rien.
+
 ### 5. Validation des Fichiers
 
 ✅ **Upload sécurisé** : Validation du type et de la taille des fichiers

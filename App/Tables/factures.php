@@ -18,6 +18,8 @@ class Facture extends Table {
         $this->field(12, 'montant_remise', FieldType::integer(), caption:'Montant remise');
 
          $this->field(13, 'recap_detail', FieldType::integer(), caption:'Détailler le récapitulatif');
+          $this->field(14, 'Tenant_code', FieldType::text(50), caption:'Entreprise');
+          $this->enableTenantScope();
        $this->Keys('numero');
     }
       public function onInsert() {}

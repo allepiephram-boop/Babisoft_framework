@@ -1077,7 +1077,8 @@ App::route('POST', '/factures/{numero}/paiement', function ($numero) {
 
     // Verrou : deux paiements sur la même facture passent l'un après l'autre
     // (le format du numéro est contrôlé plus haut)
-    db->getResult("SELECT numero FROM facture WHERE numero = '$numero' FOR UPDATE");
+    $tenantSql = db->getConnect()->quote(Table::getTenantCode());
+    db->getResult("SELECT numero FROM facture WHERE numero = '$numero' AND Tenant_code = $tenantSql FOR UPDATE");
 
     $facture = new Facture();
     if (!$facture->get($numero)) {
@@ -1124,7 +1125,7 @@ App::route('POST', '/factures/{numero}/paiement', function ($numero) {
     $reste = 0;
     // FOR UPDATE : lit l'état le plus récent, y compris un paiement simultané
     $numeroSql = preg_replace('/[^A-Z0-9-]/', '', $numeroDevis);
-    $rows = db->getResult("SELECT montant, statut FROM echeance_devis WHERE numero_devis = '$numeroSql' FOR UPDATE");
+    $rows = db->getResult("SELECT montant, statut FROM echeance_devis WHERE numero_devis = '$numeroSql' AND Tenant_code = $tenantSql FOR UPDATE");
     foreach ($rows ?: [] as $r) {
         if ($r['statut'] !== 'Payée') {
             $reste += (int) $r['montant'];
@@ -1191,6 +1192,11 @@ function lireEntreprise() {
         'banque' => '',   // à compléter : nom de la banque de BIEN
         'iban'   => '',   // à compléter : numéro de compte ou IBAN
     ];
+    $tenantCode = Table::getTenantCode();
+    if ($tenantCode !== null && $tenantCode !== '') {
+        $res['tenant_code'] = $tenantCode;
+        $res['logo'] = __DIR__ . '/uploads/companies/' . $tenantCode . '/logo.png';
+    }
     try {
         $e = new CompanyInfo();
         $rows = $e->FindSet();
@@ -1199,7 +1205,7 @@ function lireEntreprise() {
             $correspondance = [
                 'Company_name' => 'nom', 'Address' => 'adresse', 'Ville' => 'ville', 'Pays' => 'pays',
                 'Telephone_mobile' => 'tel1', 'Telephone_fixe' => 'tel2', 'Email' => 'email',
-                'Rccm' => 'rccm', 'Ncc' => 'ncc',
+                'Rccm' => 'rccm', 'Ncc' => 'ncc', 'Site' => 'site', 'Slogan' => 'slogan',
             ];
             foreach ($correspondance as $champ => $cle) {
                 $v = trim((string) $r->$champ->value);
@@ -1211,6 +1217,13 @@ function lireEntreprise() {
             if ($capital > 0) {
                 $res['capital'] = number_format($capital, 0, ',', ' ');
             }
+            $tenantCode = Table::getTenantCode();
+            if ($tenantCode !== null && $tenantCode !== '') {
+                $logo = __DIR__ . '/uploads/companies/' . $tenantCode . '/logo.png';
+                if (is_file($logo)) {
+                    $res['logo'] = $logo;
+                }
+            }
         }
     } catch (Throwable $ex) {
         // l'en-tête s'imprimera avec des emplacements à compléter
@@ -1218,7 +1231,7 @@ function lireEntreprise() {
 
     // entreprise.php (à la racine) a le dernier mot : les valeurs non vides remplacent les autres
     $fichier = __DIR__ . '/entreprise.php';
-    if (is_file($fichier)) {
+    if (Table::getTenantCode() === null && is_file($fichier)) {
         $infos = include $fichier;
         if (is_array($infos)) {
             foreach ($infos as $cle => $valeur) {

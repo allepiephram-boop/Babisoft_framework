@@ -36,10 +36,17 @@ function exigerAcces() {
         ErrorCode(401, 'Connexion requise');
     }
     // Un compte désactivé perd l'accès dès sa prochaine requête
-    if (time() - ($_SESSION['derniere_activite'] ?? 0) > DUREE_INACTIVITE || employeActif($email) === null) {
+    $user = employeActif($email);
+    if (time() - ($_SESSION['derniere_activite'] ?? 0) > DUREE_INACTIVITE || $user === null) {
         fermerSession();
         ErrorCode(401, 'Session expirée, reconnectez-vous');
     }
+    $tenantCode = trim((string) $user->Tenant_code->value);
+    if ($tenantCode === '') {
+        fermerSession();
+        ErrorCode(403, 'Ce compte n’est associé à aucune entreprise');
+    }
+    Table::setTenantCode($tenantCode);
     $_SESSION['derniere_activite'] = time();
 
     if (!in_array($methode, ['GET', 'HEAD'], true)) {

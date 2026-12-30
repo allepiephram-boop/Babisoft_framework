@@ -13,6 +13,8 @@ class EcheanceDevis extends Table {
               $this->field(7, 'statut', FieldType::text(20), caption:'Statut');
 
          $this->field(8, 'base_type', FieldType::text(10), caption:'Nature du règlement');
+        $this->field(9, 'Tenant_code', FieldType::text(50), caption:'Entreprise');
+        $this->enableTenantScope();
        $this->Keys('numero_devis', 'no_echeance');
     }
       public function onInsert() {}

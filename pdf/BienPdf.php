@@ -116,6 +116,7 @@ class BienPdf extends FPDF
     public $ent = [];        // informations de l'entreprise
     public $typeDoc = '';    // DEVIS ou FACTURE
     public $numeroDoc = '';
+    public $docEntete = [];
 
     // Couleurs du logo 
     const MARINE = [42, 46, 80];
@@ -147,10 +148,19 @@ class BienPdf extends FPDF
         $pdf->ent = $entreprise;
         $pdf->typeDoc = $doc['type'];
         $pdf->numeroDoc = $doc['numero'];
+        $pdf->docEntete = [
+            'date' => $doc['date'] ?? '',
+            'date_limite' => $doc['date_limite'] ?? '',
+            'libelle_limite' => $doc['libelle_limite'] ?? '',
+            'objet' => $doc['objet'] ?? '',
+            'client' => $client['nom'] ?? '',
+            'adresse_client' => $client['adresse'] ?? '',
+            'telephone_client' => $client['telephone'] ?? '',
+        ];
         $pdf->SetTitle($doc['type'] . ' ' . $doc['numero'], true);
         $pdf->SetAuthor($entreprise['nom'] ?? 'BIEN', true);
         $pdf->SetMargins(15, 12, 15);
-        $pdf->SetAutoPageBreak(true, 34);
+        $pdf->SetAutoPageBreak(true, 29);
         $pdf->AliasNbPages();
         $pdf->AddPage();
         $pdf->corps($doc, $client);
@@ -170,85 +180,120 @@ class BienPdf extends FPDF
 
     private function trouverLogo()
     {
+        $logoTenant = trim((string) ($this->ent['logo'] ?? ''));
+        if ($logoTenant !== '' && is_file($logoTenant)) {
+            return $logoTenant;
+        }
+        if (!empty($this->ent['tenant_code'])) {
+            return null;
+        }
         foreach (['pdf/logo.png', 'pdf/logo.jpg', 'pdf/logo.jpeg'] as $f) {
             if (is_file($f)) return $f;
         }
         return null;
     }
 
+    private function dateEntete($date)
+    {
+        $d = DateTime::createFromFormat('!Y-m-d', (string) $date);
+        if (!$d || $d->format('Y-m-d') !== $date) {
+            return '';
+        }
+        $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+        $lieu = trim((string) ($this->ent['ville'] ?? ''));
+        if ($lieu === '') {
+            $adresse = trim((string) ($this->ent['adresse'] ?? ''));
+            $lieu = trim(explode('/', $adresse)[0] ?? '');
+        }
+        $dateFormatee = (int) $d->format('j') . ' ' . $mois[(int) $d->format('n') - 1] . ' ' . $d->format('Y');
+        return $lieu !== '' ? $lieu . ', le ' . $dateFormatee : 'Le ' . $dateFormatee;
+    }
+
     // ─ En tête 
     function Header()
     {
-        $e = $this->ent;
-        $x = 15;
         $logo = $this->trouverLogo();
-        $largeurLogo = 36;
-        if ($logo) {
-            $dim = @getimagesize($logo);
-            if ($dim && $dim[1] > 0) {
-                $largeurLogo = min(48, 20 * $dim[0] / $dim[1]);
+        $this->SetLineWidth(0.25);
+        $this->couleurTrait([120, 160, 220]);
+
+        if ($this->PageNo() === 1) {
+            if ($logo) {
+                $this->Image($logo, 15, 10, 48, 0);
+            } else {
+                $this->Rect(15, 10, 48, 22);
+                $this->SetFont('Helvetica', 'B', 16);
+                $this->couleurTexte(self::MARINE);
+                $this->SetXY(15, 17);
+                $this->Cell(48, 6, 'BIEN', 0, 0, 'C');
             }
-            $this->Image($logo, $x, 12, $largeurLogo, 0);
+
+            $x = 112;
+            $y = 10;
+            $w = 83;
+            $h = 25;
+            $this->Rect($x, $y, $w, $h);
+            $this->SetXY($x + 3, $y + 1.5);
+            $this->SetFont('Helvetica', 'I', 8);
+            $this->couleurTexte(self::MARINE);
+            $date = $this->dateEntete($this->docEntete['date'] ?? '');
+            if ($date !== '') $this->Cell($w - 6, 3.7, $date, 0, 2);
+            foreach ([
+                'Client : ' . ($this->docEntete['client'] ?? ''),
+                'Adresse : ' . ($this->docEntete['adresse_client'] ?? ''),
+                'Téléphone : ' . ($this->docEntete['telephone_client'] ?? ''),
+            ] as $ligne) {
+                $this->SetX($x + 3);
+                $this->Cell($w - 6, 3.7, $ligne, 0, 2);
+            }
+            $limite = trim((string) ($this->docEntete['date_limite'] ?? ''));
+            $limite = $limite !== '' ? ' · ' . strtolower((string) ($this->docEntete['libelle_limite'] ?? '')) . ' ' . pdfDate($limite) : '';
+            $this->SetX($x + 3);
+            $this->Cell($w - 6, 3.7, $this->typeDoc . ' N° ' . $this->numeroDoc . $limite, 0, 2);
+
+            $objet = trim((string) ($this->docEntete['objet'] ?? ''));
+            if ($objet !== '') {
+                $texteObjet = 'OBJET : ' . $objet;
+                $this->SetXY(15, 36);
+                $this->SetFont('Helvetica', 'B', 9);
+                $this->couleurTexte(self::MARINE);
+                $this->Cell(180, 5, $texteObjet, 0, 0, 'L');
+                $this->Line(15, 41, min(195, 15 + $this->GetStringWidth($texteObjet)), 41);
+            }
+            $this->couleurTrait(self::BLEU);
+            $this->SetLineWidth(0.6);
+            $this->Line(15, 45, 195, 45);
+            $this->SetY(49);
         } else {
-            //  logo
-            $this->couleurTrait([190, 195, 205]);
-            $this->SetLineWidth(0.3);
-            $this->Rect($x, 12, $largeurLogo, 20);
-            $this->SetFont('Helvetica', '', 7.5);
-            $this->couleurTexte([150, 155, 165]);
-            $this->SetXY($x, 19);
-            $this->Cell($largeurLogo, 4, 'LOGO', 0, 2, 'C');
-           
+            if ($logo) $this->Image($logo, 15, 8, 32, 0);
+            $this->SetFont('Helvetica', 'B', 9);
+            $this->couleurTexte(self::MARINE);
+            $this->SetXY(120, 10);
+            $this->Cell(75, 5, $this->typeDoc . ' N° ' . $this->numeroDoc, 0, 0, 'R');
+            $this->couleurTrait(self::BLEU);
+            $this->Line(15, 28, 195, 28);
+            $this->SetY(32);
         }
-
-        $xt = $x + $largeurLogo + 5;
-        $this->SetXY($xt, 12);
-        $this->SetFont('Helvetica', 'B', 13);
-        $this->couleurTexte(self::MARINE);
-        $this->Cell(100, 6, $e['nom'] ?? 'nom etrepr', 0, 2);
-        $this->SetFont('Helvetica', '', 8);
-        $this->couleurTexte(self::GRIS);
-        $adresse = trim(($e['adresse'] ?? '') . ((($e['adresse'] ?? '') !== '' && ($e['ville'] ?? '') !== '') ? ', ' : '') . ($e['ville'] ?? ''));
-        if (($e['pays'] ?? '') !== '') $adresse .= ($adresse !== '' ? ', ' : '') . $e['pays'];
-        $this->Cell(100, 4.2, $adresse !== '' ? $adresse : 'Adresse : ………………', 0, 2);
-        $tels = trim(($e['tel1'] ?? '') . ((($e['tel1'] ?? '') !== '' && ($e['tel2'] ?? '') !== '') ? ' / ' : '') . ($e['tel2'] ?? ''));
-        $this->Cell(100, 4.2, 'Tél : ' . ($tels !== '' ? $tels : '………………'), 0, 2);
-        $contact = trim(($e['email'] ?? '') . ((($e['email'] ?? '') !== '' && ($e['site'] ?? '') !== '') ? '  ·  ' : '') . ($e['site'] ?? ''));
-        $this->Cell(100, 4.2, $contact !== '' ? $contact : 'E-mail : ………………', 0, 2);
-
-        // Titre du document, à droite
-        $this->SetXY(120, 12);
-        $this->SetFont('Helvetica', 'B', 24);
-        $this->couleurTexte(self::MARINE);
-        $this->Cell(75, 11, $this->typeDoc, 0, 2, 'R');
-        $this->SetFont('Helvetica', '', 11);
-        $this->couleurTexte(self::GRIS);
-        $this->Cell(75, 6, 'N° ' . $this->numeroDoc, 0, 0, 'R');
-
-    
-        $this->SetLineWidth(0.8);
-        $this->couleurTrait(self::BLEU);
-        $this->Line(15, 37, 195, 37);
-        $this->couleurTrait(self::JAUNE);
-        $this->Line(15, 37, 45, 37);
         $this->SetLineWidth(0.2);
-        $this->SetY(43);
     }
 
     // ─ Pied de page : mentions légales a mettre  ─
     function Footer()
     {
-        $this->SetY(-29);
+        $this->SetY(-25);
         $this->couleurTrait([200, 205, 215]);
         $this->SetLineWidth(0.2);
         $this->Line(15, $this->GetY(), 195, $this->GetY());
         $this->Ln(1.5);
-        $this->SetFont('Helvetica', '', 7.5);
+        $this->SetFont('Helvetica', '', 7.8);
         $this->couleurTexte(self::GRIS);
-        $nom = $this->ent['nom'] ?? 'BIEN';
-        $this->Cell(180, 3.8, $nom . '  ·  Forme juridique : ' . $this->val('forme'), 0, 2, 'C');
-        $this->Cell(180, 3.8, 'RCCM : ' . $this->val('rccm') . '  ·  N° compte contribuable : ' . $this->val('ncc') . '  ·  Centre des impôts : ' . $this->val('centre_impot'), 0, 2, 'C');
-        $this->Cell(180, 3.8, $this->val('adresse') . ', ' . ($this->ent['ville'] ?? '') . '  ·  ' . ($this->ent['site'] ?? ''), 0, 2, 'C');
+        $adresse = trim((string) ($this->ent['adresse'] ?? ''));
+        if (($this->ent['ville'] ?? '') !== '') $adresse .= ($adresse !== '' ? ' / ' : '') . $this->ent['ville'];
+        $telephones = trim((string) ($this->ent['tel1'] ?? ''));
+        if (($this->ent['tel2'] ?? '') !== '') $telephones .= ($telephones !== '' ? ' / ' : '') . $this->ent['tel2'];
+        $this->Cell(180, 3.8, 'SIÈGE SOCIAL : ' . ($adresse !== '' ? $adresse : '………………') . '  ·  CEL : ' . ($telephones !== '' ? $telephones : '………………'), 0, 2, 'C');
+        $this->Cell(180, 3.8, 'E-mail : ' . ($this->ent['email'] ?? '………………') . '  Site internet : ' . ($this->ent['site'] ?? '………………'), 0, 2, 'C');
+        $slogan = trim((string) ($this->ent['slogan'] ?? ''));
+        if ($slogan !== '') $this->Cell(180, 3.8, '« ' . $slogan . ' »', 0, 2, 'C');
         $this->Cell(180, 3.8, 'Page ' . $this->PageNo() . ' / {nb}', 0, 0, 'C');
     }
 
@@ -480,34 +525,7 @@ class BienPdf extends FPDF
     private function corps(array $doc, array $client)
     {
         $estDevis = ($doc['type'] === 'DEVIS');
-        $y = $this->GetY();
-
-        // Bloc client (gauche) et bloc informations (droite)
-        $lc = [$client['nom'] !== '' ? $client['nom'] : $client['code']];
-        if (($client['code'] ?? '') !== '') $lc[] = 'Code client : ' . $client['code'];
-        if (($client['adresse'] ?? '') !== '') $lc[] = $client['adresse'];
-        if (($client['telephone'] ?? '') !== '') $lc[] = 'Tél : ' . $client['telephone'];
-        if (($client['email'] ?? '') !== '') $lc[] = $client['email'];
-
-        $modes = ['TOTALITE' => 'Paiement total avant les travaux', 'AVANCE' => 'Avance, puis solde', 'ETAPES' => 'Paiement par étapes', 'CONDITIONS' => 'Selon les conditions de vente'];
-        $li = ['Date : ' . pdfDate($doc['date'])];
-        $li[] = $doc['libelle_limite'] . ' : ' . pdfDate($doc['date_limite']);
-        if (!$estDevis && ($doc['devis_origine'] ?? '') !== '') $li[] = 'Devis d\'origine : ' . $doc['devis_origine'];
-        if (($doc['mode_paiement'] ?? '') !== '' && isset($modes[$doc['mode_paiement']])) $li[] = 'Règlement : ' . $modes[$doc['mode_paiement']];
-        if (($doc['statut'] ?? '') !== '') $li[] = 'Statut : ' . $doc['statut'];
-
-        $hauteur = 8 + 4.8 * max(count($lc), count($li)) + 2;
-        $this->boite(15, $y, 88, 'Client', $lc, $hauteur);
-        $this->boite(107, $y, 88, 'Informations', $li, $hauteur, false);
-        $this->SetY($y + $hauteur + 4);
-
-        if (($doc['objet'] ?? '') !== '') {
-            $this->SetFont('Helvetica', 'B', 9.5);
-            $this->couleurTexte(self::MARINE);
-            $this->SetX(15);
-            $this->MultiCell(180, 5, 'Objet : ' . $doc['objet']);
-            $this->Ln(2);
-        }
+        $this->SetY(max($this->GetY(), 49));
 
         // Tableau des lignes : catégories > désignations > sous-titres > prestations (modèle YOUNAN / MSCK)
         $cols = [12, 78, 14, 18, 29, 29];
@@ -821,7 +839,7 @@ class BienPdf extends FPDF
         $this->verifierPlace(34);
         $yb = $this->GetY();
         if ($estDevis) {
-            $this->boite(15, $yb, 88, 'entre', ['Date, nom et signature'], 28, false);
+            $this->boite(15, $yb, 88, 'entreprise', ['Date, nom et signature'], 28, false);
             $this->boite(107, $yb, 88, 'accord du client', ['Date, nom et signature'], 28, false);
         } else {
             $lignes = [

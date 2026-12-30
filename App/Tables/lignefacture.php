@@ -22,6 +22,8 @@ class LigneFacture extends Table {
         $this->field(15, 'unite', FieldType::text(10), caption:'Unité');
         $this->field(16, 'type_ligne', FieldType::text(10), caption:'Type de ligne');
          $this->field(17, 'section_type', FieldType::text(10), caption:'Nature de la catégorie');
+        $this->field(18, 'Tenant_code', FieldType::text(50), caption:'Entreprise');
+        $this->enableTenantScope();
       $this->Keys('numero_facture', 'no_ligne');
     }
       public function onInsert() {}
